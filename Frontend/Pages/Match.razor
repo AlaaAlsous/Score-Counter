@@ -142,6 +142,18 @@ else
                                                     <button class="score-btn score-btn-plus" @onclick="() => Handle41Score(player, true)"
                                                             disabled="@(GetSelectedValue(player.Id) == 0)">+</button>
                                                 </div>
+                                                <div class="mode-41-custom">
+                                                    <span class="custom-score-group">
+                                                        <input type="number"
+                                                               class="custom-score-input"
+                                                               value="@GetCustomAmount(player.Id)"
+                                                               @oninput="e => SetCustomAmount(player.Id, e.Value?.ToString())"
+                                                               placeholder="?"
+                                                               min="0" />
+                                                        <button class="score-btn score-btn-minus" @onclick="() => HandleCustomScore(player, false)">-</button>
+                                                        <button class="score-btn score-btn-plus" @onclick="() => HandleCustomScore(player, true)">+</button>
+                                                    </span>
+                                                </div>
                                                 <div class="smile-container">
                                                     <span class="smile-emoji @(player.Score < 0 ? "sad" : "")" style="font-size: @(GetSmileSize(player.Score))rem;">@(player.Score < 0 ? "😢" : "😊")</span>
                                                 </div>

@@ -805,6 +805,31 @@
   min-height: 2.5rem;
 }
 
+.mode-41-custom {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.mode-41-custom .custom-score-group {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: none;
+  gap: 0.4rem;
+}
+
+.mode-41-custom .score-btn {
+  padding: 0.5rem 1rem;
+  font-size: 1.1rem;
+  min-width: 3rem;
+  min-height: 2.5rem;
+}
+
+.mode-41-custom .custom-score-input {
+  min-height: 2.5rem;
+}
+
 .smile-container {
   display: flex;
   justify-content: center;
