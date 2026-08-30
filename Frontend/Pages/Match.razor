@@ -70,6 +70,42 @@ else
             @(string.IsNullOrWhiteSpace(_statusMessage) ? "" : _statusMessage)
         </div>
 
+        @if (Is41Mode)
+        {
+            <div class="card teams-mode-card">
+                <div class="card-body">
+                    <label class="checkbox-label">
+                        <input type="checkbox"
+                               checked="@(TwoTeamMode)"
+                               disabled="@_match.IsFinished"
+                               @onchange="e => ToggleTwoTeamMode(e)" />
+                        Play as partners (two teams of two players) 🏅
+                    </label>
+
+                    @if (TwoTeamMode)
+                    {
+                        <div class="teams-legend">
+                            @for (var t = 1; t <= 2; t++)
+                            {
+                                var teamMembers = TeamPlayers(t).ToList();
+                                <div class="team-block team-block-@(t - 1)">
+                                    <div class="team-name">
+                                        Team @t
+                                    </div>
+                                    <div class="team-members">
+                                        @foreach (var tm in teamMembers)
+                                        {
+                                            <span class="team-member">@tm.Name</span>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+
         <div class="section-title">Players</div>
 
         @if (_match.Players.Count == 0)
@@ -104,6 +140,23 @@ else
                                                class="player-name-input"
                                                @oninput="e => StartEditName(player, e.Value?.ToString() ?? string.Empty)"
                                                @onchange="e => ConfirmEditName(player)" />
+                                        @if (TwoTeamMode)
+                                        {
+                                            if (!_match.IsFinished)
+                                            {
+                                                <select class="team-select team-select-@(TeamNumber(player) - 1)"
+                                                        value="@TeamNumber(player)"
+                                                        @onchange="e => ChangeTeam(player, e.Value?.ToString() ?? string.Empty)"
+                                                        title="Choose team">
+                                                    <option value="1">Team 1 🏅</option>
+                                                    <option value="2">Team 2 🏅</option>
+                                                </select>
+                                            }
+                                            else
+                                            {
+                                                <span class="team-tag team-tag-@(TeamNumber(player) - 1)">Team @TeamNumber(player)</span>
+                                            }
+                                        }
                                         @if (HasWon41(player))
                                         {
                                             <span class="win-badge">🏆 You win!</span>
@@ -155,11 +208,11 @@ else
                                                     </span>
                                                 </div>
                                                 <div class="smile-container">
-                                                    <span class="smile-emoji @(player.Score < 0 ? "sad" : "")" style="font-size: @(GetSmileSize(player.Score))rem;">@(player.Score < 0 ? "😢" : "😊")</span>
+                                                    <span class="smile-emoji @(DisplayScore(player) < 0 ? "sad" : "")" style="font-size: @(GetSmileSize(DisplayScore(player)))rem;">@(DisplayScore(player) < 0 ? "😢" : "😊")</span>
                                                 </div>
                                                 <div class="progress-41">
-                                                    <div class="progress-41-bar @(player.Score < 0 ? "negative" : "")" style="width: @(Math.Min(100, Math.Max(0, (double)Math.Abs(player.Score) / 41 * 100)))%"></div>
-                                                    <span class="progress-41-text">@player.Score / 41</span>
+                                                    <div class="progress-41-bar @(DisplayScore(player) < 0 ? "negative" : "")" style="width: @(Math.Min(100, Math.Max(0, (double)Math.Abs(DisplayScore(player)) / 41 * 100)))%"></div>
+                                                    <span class="progress-41-text">@DisplayScore(player) / 41</span>
                                                 </div>
                                             </div>
                                         }
@@ -323,15 +376,21 @@ else
 @if (_showResultsPopup && _match is not null)
 {
     <div class="popup-backdrop">
-        <div class="popup-box results-popup" style="max-width: 560px;">
+        <div class="popup-box results-popup">
             <h3>🏆 Final Results</h3>
 
             <p><strong>Match:</strong> @_match.GameName</p>
 
             @if (SortedPlayers.Any())
             {
-                var bestScore = SortedPlayers.First().Score;
-                var winners = SortedPlayers.TakeWhile(p => p.Score == bestScore).ToList();
+                // In partners mode, only players whose whole team is at zero or above
+                // are eligible to win. If a teammate is on a negative score, that win
+                // does not count.
+                var eligiblePlayers = SortedPlayers.Where(p => TeamCanWin(p)).ToList();
+                var bestScore = eligiblePlayers.Count > 0 ? eligiblePlayers.Max(p => p.Score) : (int?)null;
+                var winners = bestScore.HasValue
+                    ? eligiblePlayers.Where(p => p.Score == bestScore).ToList()
+                    : new List<GamePlayer>();
 
                 <div class="winner-box">
                     @if (winners.Count > 1)
@@ -342,11 +401,16 @@ else
                         </p>
                         <p>@bestScore points each</p>
                     }
-                    else
+                    else if (winners.Count == 1)
                     {
                         <h4>Winner</h4>
                         <p class="winner-name">@winners[0].Name</p>
                         <p>@bestScore points</p>
+                    }
+                    else
+                    {
+                        <h4>No winner</h4>
+                        <p class="winner-name">No team reached the goal with both partners on zero or above.</p>
                     }
                 </div>
 
@@ -355,6 +419,10 @@ else
                         <tr>
                             <th>#</th>
                             <th>Name</th>
+                            @if (TwoTeamMode)
+                            {
+                                <th>Team</th>
+                            }
                             <th>Score</th>
                         </tr>
                     </thead>
@@ -372,6 +440,10 @@ else
                             <tr>
                                 <td>@placement</td>
                                 <td>@player.Name</td>
+                                @if (TwoTeamMode)
+                                {
+                                    <td>Team @TeamNumber(player)</td>
+                                }
                                 <td style="text-align: center; font-weight: 700;">@player.Score</td>
                             </tr>
                             prevScore = player.Score;
@@ -468,7 +540,72 @@ else
         StateHasChanged();
     }
 
-    private bool HasWon41(GamePlayer player) => Is41Mode && player.Score >= 41;
+    private bool TwoTeamMode => _match?.TwoTeamMode == true;
+
+    private int TargetScore => Is41Mode ? 41 : _match?.MaxScore ?? 0;
+
+    private int TeamNumber(GamePlayer player)
+    {
+        if (player.Team == 1 || player.Team == 2) return player.Team;
+        var players = Players.ToList();
+        var idx = players.FindIndex(p => p.Id == player.Id);
+        if (idx < 0) return 1;
+        return (idx / 2) + 1;
+    }
+
+    private IEnumerable<GamePlayer> TeamPlayers(int team) =>
+        Players.Where(p => TeamNumber(p) == team);
+
+    private int TeamScore(int team) =>
+        TeamPlayers(team).Sum(p => p.Score);
+
+    private int DisplayScore(GamePlayer player) => player.Score;
+
+    private bool HasWon41(GamePlayer player) =>
+        Is41Mode && DisplayScore(player) >= 41 && TeamCanWin(player);
+
+    private bool TeamCanWin(GamePlayer player) =>
+        !TwoTeamMode || TeamPlayers(TeamNumber(player)).All(p => p.Score >= 0);
+
+    private async Task ToggleTwoTeamMode(ChangeEventArgs e)
+    {
+        if (_match is null) return;
+
+        var raw = e.Value?.ToString();
+        var enabled = string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase) ||
+                      string.Equals(raw, "on", StringComparison.OrdinalIgnoreCase) ||
+                      raw == "1";
+        var previous = _match.TwoTeamMode;
+
+        _match.TwoTeamMode = enabled;
+        StateHasChanged();
+
+        var response = await Http.PostAsync($"/api/match/{Id}/teams?enabled={enabled}", null);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            _match.TwoTeamMode = previous;
+            ShowError(await response.Content.ReadAsStringAsync());
+            StateHasChanged();
+        }
+    }
+
+    private async Task ChangeTeam(GamePlayer player, string value)
+    {
+        if (!int.TryParse(value, out var team) || team < 1 || team > 2) return;
+
+        var response = await Http.PutAsync($"/api/match/{Id}/player/{player.Id}/team?team={team}", null);
+
+        if (response.IsSuccessStatusCode)
+        {
+            player.Team = team;
+            StateHasChanged();
+        }
+        else
+        {
+            ShowError(await response.Content.ReadAsStringAsync());
+        }
+    }
 
     private string GetSmileSize(int score)
     {
@@ -575,6 +712,22 @@ else
         {
             _scoreHistory.RemoveAll(e => e.PlayerName == playerName);
             InvokeAsync(StateHasChanged);
+        });
+
+        _hub.On<bool>("TwoTeamModeChanged", enabled =>
+        {
+            if (_match is not null) _match.TwoTeamMode = enabled;
+            InvokeAsync(StateHasChanged);
+        });
+
+        _hub.On<Guid, int>("PlayerTeamChanged", (playerId, team) =>
+        {
+            var player = _match?.Players.FirstOrDefault(p => p.Id == playerId);
+            if (player is not null)
+            {
+                player.Team = team;
+                InvokeAsync(StateHasChanged);
+            }
         });
     }
 

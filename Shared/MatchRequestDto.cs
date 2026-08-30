@@ -8,5 +8,6 @@ public class MatchRequestDto
     public bool PlayersLocked { get; set; } = false;
     public int StartScore { get; set; } = 0;
     public int? MaxScore { get; set; }
+    public bool TwoTeamMode { get; set; } = false;
     public List<string>? PlayerNames { get; set; }
 }

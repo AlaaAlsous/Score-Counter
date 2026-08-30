@@ -830,6 +830,148 @@
   min-height: 2.5rem;
 }
 
+.teams-mode-card {
+  margin-bottom: 1.25rem;
+}
+
+.teams-mode-card .checkbox-label {
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: 0.75rem;
+}
+
+.teams-legend {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.75rem;
+}
+
+.team-block {
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--gray-200);
+  background: var(--gray-50);
+}
+
+.team-block-0 {
+  border-color: var(--primary);
+  background: var(--primary-light);
+}
+
+.team-block-1 {
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+
+.team-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin-bottom: 0.35rem;
+}
+
+.team-members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  margin-bottom: 0.35rem;
+}
+
+.team-member {
+  background: var(--white);
+  border: 1px solid var(--gray-200);
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--gray-600);
+}
+
+.team-score {
+  font-size: 0.85rem;
+  color: var(--gray-500);
+}
+
+.team-score strong {
+  color: var(--dark);
+  font-size: 0.95rem;
+}
+
+.team-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-sm);
+  margin-left: 0.4rem;
+  vertical-align: middle;
+}
+
+.team-tag-0 {
+  background: var(--primary-light);
+  color: var(--primary);
+  border: 1px solid var(--primary);
+}
+
+.team-tag-1 {
+  background: var(--success-bg);
+  color: var(--success);
+  border: 1px solid var(--success);
+}
+
+.team-select {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.2rem 0.4rem;
+  border-radius: var(--radius-sm);
+  margin-left: 0.4rem;
+  vertical-align: middle;
+  cursor: pointer;
+  border: 1px solid var(--gray-300);
+  background: var(--white);
+  color: var(--gray-600);
+  transition: all var(--transition);
+}
+
+.team-select.team-select-0 {
+  background: var(--primary-light);
+  color: var(--primary);
+  border-color: var(--primary);
+}
+
+.team-select.team-select-1 {
+  background: var(--success-bg);
+  color: var(--success);
+  border-color: var(--success);
+}
+
+[data-theme="dark"] .team-select {
+  background: var(--gray-100);
+  color: var(--gray-700);
+  border-color: var(--gray-300);
+}
+
+[data-theme="dark"] .team-select.team-select-0 {
+  background: rgba(79, 70, 229, 0.2);
+  color: #a5b4fc;
+  border-color: var(--primary);
+}
+
+[data-theme="dark"] .team-select.team-select-1 {
+  background: rgba(16, 185, 129, 0.15);
+  color: #6ee7b7;
+  border-color: var(--success);
+}
+
+@media (max-width: 600px) {
+  .teams-legend {
+    grid-template-columns: 1fr;
+  }
+}
+
 .smile-container {
   display: flex;
   justify-content: center;
@@ -927,4 +1069,68 @@
 
 .progress-41-bar.negative {
   background: linear-gradient(90deg, var(--danger) 0%, #f87171 100%);
+}
+
+.results-popup {
+  width: min(90vw, 480px);
+  max-width: min(90vw, 480px);
+  max-height: 85vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+.results-popup table {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.results-popup th,
+.results-popup td {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .results-popup {
+    width: calc(100vw - 1.5rem);
+    max-width: calc(100vw - 1.5rem);
+    max-height: 80vh;
+    padding: 1rem;
+    margin: 0.5rem;
+    border-radius: var(--radius);
+  }
+
+  .results-popup h3 {
+    font-size: 1.25rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .results-popup p {
+    margin-bottom: 0.75rem;
+  }
+
+  .results-popup table {
+    font-size: 0.85rem;
+  }
+
+  .results-popup th,
+  .results-popup td {
+    padding: 0.5rem 0.35rem;
+  }
+
+  .results-popup th:first-child,
+  .results-popup td:first-child {
+    width: 2.2rem;
+  }
+
+  .results-popup th:last-child,
+  .results-popup td:last-child {
+    width: 3.4rem;
+    text-align: center;
+  }
+
+  .results-popup .actions-row,
+  .results-popup .btn {
+    width: 100%;
+  }
 }

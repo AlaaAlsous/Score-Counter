@@ -43,13 +43,15 @@ public class MatchStore
             PlayersLocked = request.PlayersLocked,
             StartScore = request.StartScore,
             MaxScore = request.MaxScore,
+            TwoTeamMode = request.TwoTeamMode,
 
             OriginalPlayerNames = playerNames.ToList(),
             Players = playerNames
-                .Select(n => new GamePlayer
+                .Select((n, i) => new GamePlayer
                 {
                     Name = n,
-                    Score = request.StartScore
+                    Score = request.StartScore,
+                    Team = request.TwoTeamMode ? (i / 2) + 1 : 1
                 })
                 .ToList()
         };
@@ -110,10 +112,24 @@ public class MatchStore
         if (match.MaxPlayers > 0 && match.Players.Count >= match.MaxPlayers) return false;
         if (match.Players.Any(p => p.Name.Equals(playerName, StringComparison.OrdinalIgnoreCase))) return false;
 
-        newPlayer = new GamePlayer { Name = playerName.Trim(), Score = match.StartScore, GameMatchId = matchId };
+        newPlayer = new GamePlayer
+        {
+            Name = playerName.Trim(),
+            Score = match.StartScore,
+            GameMatchId = matchId,
+            Team = match.TwoTeamMode ? BalanceTeam(match) : 1
+        };
         _db.Players.Add(newPlayer);
         _db.SaveChanges();
         return true;
+    }
+
+    // Puts a new player on the team with fewer members so teams stay balanced (2 vs 2 in 41-mode).
+    private static int BalanceTeam(GameMatch match)
+    {
+        var count1 = match.Players.Count(p => p.Team == 1);
+        var count2 = match.Players.Count(p => p.Team == 2);
+        return count1 <= count2 ? 1 : 2;
     }
 
     public bool RemovePlayer(string matchId, Guid playerId, out GamePlayer? removed, out string playerName)
@@ -161,6 +177,49 @@ public class MatchStore
         if (match == null) return false;
 
         match.IsFinished = true;
+        _db.SaveChanges();
+        return true;
+    }
+
+    public bool SetTwoTeamMode(string matchId, bool enabled, out GameMatch? match)
+    {
+        match = _db.Matches.Include(m => m.Players).FirstOrDefault(m => m.Id == matchId);
+        if (match == null) return false;
+        if (match.IsFinished) return false;
+
+        match.TwoTeamMode = enabled;
+
+        if (enabled)
+        {
+            for (var i = 0; i < match.Players.Count; i++)
+                match.Players[i].Team = (i / 2) + 1;
+        }
+
+        _db.SaveChanges();
+        return true;
+    }
+
+    public bool UpdatePlayerTeam(string matchId, Guid playerId, int team, out GamePlayer? updated, out string errorMessage)
+    {
+        updated = null;
+        errorMessage = string.Empty;
+
+        if (team < 1 || team > 2)
+        {
+            errorMessage = "Team must be 1 or 2.";
+            return false;
+        }
+
+        var match = _db.Matches.Include(m => m.Players).FirstOrDefault(m => m.Id == matchId);
+        if (match == null) { errorMessage = "Match not found."; return false; }
+        if (match.IsFinished) { errorMessage = "Match is finished and cannot be modified."; return false; }
+
+        updated = match.Players.FirstOrDefault(p => p.Id == playerId);
+        if (updated == null) { errorMessage = "Player not found."; return false; }
+        if (updated.Team == team)
+            return true;
+
+        updated.Team = team;
         _db.SaveChanges();
         return true;
     }

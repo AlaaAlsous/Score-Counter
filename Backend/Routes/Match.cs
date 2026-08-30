@@ -40,6 +40,7 @@ public static class MatchEndpoints
                 PlayersLocked = match.PlayersLocked,
                 StartScore = match.StartScore,
                 MaxScore = match.MaxScore,
+                TwoTeamMode = match.TwoTeamMode,
                 PlayerNames = match.OriginalPlayerNames.ToList()
             };
             var newMatch = store.CreateMatch(resetRequest);
@@ -63,6 +64,7 @@ public static class MatchEndpoints
                 PlayersLocked = match.PlayersLocked,
                 StartScore = match.StartScore,
                 MaxScore = match.MaxScore,
+                TwoTeamMode = match.TwoTeamMode,
                 PlayerNames = match.Players.Select(p => p.Name).ToList()
             };
             var clonedMatch = store.CreateMatch(cloneRequest);
@@ -156,6 +158,28 @@ public static class MatchEndpoints
 
             var history = store.GetScoreHistory(id);
             return Results.Ok(history);
+        });
+
+        app.MapPut("/api/match/{id}/player/{playerId}/team", async (string id, string playerId, int team, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        {
+            if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
+            if (string.IsNullOrWhiteSpace(playerId)) return Results.BadRequest("Player ID is required.");
+            if (!Guid.TryParse(playerId, out var playerGuid)) return Results.BadRequest("Invalid player ID.");
+
+            if (!store.UpdatePlayerTeam(id, playerGuid, team, out var updated, out var errorMessage))
+                return Results.BadRequest(errorMessage);
+
+            await hub.Clients.Group(id).SendAsync("PlayerTeamChanged", playerGuid, updated!.Team);
+
+            return Results.Ok(updated);
+        });
+
+        app.MapPost("/api/match/{id}/teams", async (string id, bool enabled, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        {
+            if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
+            if (!store.SetTwoTeamMode(id, enabled, out var match)) return Results.NotFound("Match not found or is finished.");
+            await hub.Clients.Group(id).SendAsync("TwoTeamModeChanged", enabled);
+            return Results.Ok(match);
         });
 
         app.MapPost("/api/match/{id}/finish", async (string id, MatchStore store, IHubContext<MatchEventHub> hub) =>
