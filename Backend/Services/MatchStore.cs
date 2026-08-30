@@ -117,20 +117,13 @@ public class MatchStore
             Name = playerName.Trim(),
             Score = match.StartScore,
             GameMatchId = matchId,
-            Team = match.TwoTeamMode ? BalanceTeam(match) : 1
+            Team = match.TwoTeamMode ? 1 : 1
         };
         _db.Players.Add(newPlayer);
         _db.SaveChanges();
         return true;
     }
 
-    // Puts a new player on the team with fewer members so teams stay balanced (2 vs 2 in 41-mode).
-    private static int BalanceTeam(GameMatch match)
-    {
-        var count1 = match.Players.Count(p => p.Team == 1);
-        var count2 = match.Players.Count(p => p.Team == 2);
-        return count1 <= count2 ? 1 : 2;
-    }
 
     public bool RemovePlayer(string matchId, Guid playerId, out GamePlayer? removed, out string playerName)
     {
@@ -188,13 +181,6 @@ public class MatchStore
         if (match.IsFinished) return false;
 
         match.TwoTeamMode = enabled;
-
-        if (enabled)
-        {
-            for (var i = 0; i < match.Players.Count; i++)
-                match.Players[i].Team = (i / 2) + 1;
-        }
-
         _db.SaveChanges();
         return true;
     }
@@ -204,9 +190,9 @@ public class MatchStore
         updated = null;
         errorMessage = string.Empty;
 
-        if (team < 1 || team > 2)
+        if (team < 1 || team > 99)
         {
-            errorMessage = "Team must be 1 or 2.";
+            errorMessage = "Team must be a positive number.";
             return false;
         }
 

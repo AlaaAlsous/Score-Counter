@@ -70,41 +70,39 @@ else
             @(string.IsNullOrWhiteSpace(_statusMessage) ? "" : _statusMessage)
         </div>
 
-        @if (Is41Mode)
-        {
-            <div class="card teams-mode-card">
-                <div class="card-body">
-                    <label class="checkbox-label">
-                        <input type="checkbox"
-                               checked="@(TwoTeamMode)"
-                               disabled="@_match.IsFinished"
-                               @onchange="e => ToggleTwoTeamMode(e)" />
-                        Play as partners (two teams of two players) 🏅
-                    </label>
+        <div class="card teams-mode-card">
+            <div class="card-body">
+                <label class="checkbox-label">
+                    <input type="checkbox"
+                           checked="@(TwoTeamMode)"
+                           disabled="@_match.IsFinished"
+                           @onchange="e => ToggleTwoTeamMode(e)" />
+                    Enable teams 🏅
+                </label>
 
-                    @if (TwoTeamMode)
-                    {
-                        <div class="teams-legend">
-                            @for (var t = 1; t <= 2; t++)
-                            {
-                                var teamMembers = TeamPlayers(t).ToList();
-                                <div class="team-block team-block-@(t - 1)">
-                                    <div class="team-name">
-                                        Team @t
-                                    </div>
-                                    <div class="team-members">
-                                        @foreach (var tm in teamMembers)
-                                        {
-                                            <span class="team-member">@tm.Name</span>
-                                        }
-                                    </div>
+                @if (TwoTeamMode)
+                {
+                    <div class="teams-legend">
+                        @foreach (var team in TeamNumbers)
+                        {
+                            var teamMembers = TeamPlayers(team).ToList();
+                            <div class="team-block team-block-@((team - 1) % 4)">
+                                <div class="team-name">
+                                    Team @team
+                                    <span class="team-count">(@teamMembers.Count)</span>
                                 </div>
-                            }
-                        </div>
-                    }
-                </div>
+                                <div class="team-members">
+                                    @foreach (var tm in teamMembers)
+                                    {
+                                        <span class="team-member">@tm.Name</span>
+                                    }
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
             </div>
-        }
+        </div>
 
         <div class="section-title">Players</div>
 
@@ -144,17 +142,20 @@ else
                                         {
                                             if (!_match.IsFinished)
                                             {
-                                                <select class="team-select team-select-@(TeamNumber(player) - 1)"
+                                                <select class="team-select team-select-@((TeamNumber(player) - 1) % 4)"
                                                         value="@TeamNumber(player)"
                                                         @onchange="e => ChangeTeam(player, e.Value?.ToString() ?? string.Empty)"
                                                         title="Choose team">
-                                                    <option value="1">Team 1 🏅</option>
-                                                    <option value="2">Team 2 🏅</option>
+                                                    @foreach (var teamOption in TeamNumbers)
+                                                    {
+                                                        <option value="@teamOption">Team @teamOption</option>
+                                                    }
+                                                    <option value="@(TeamNumbers.Any() ? TeamNumbers.Max() + 1 : 1)">+ New team</option>
                                                 </select>
                                             }
                                             else
                                             {
-                                                <span class="team-tag team-tag-@(TeamNumber(player) - 1)">Team @TeamNumber(player)</span>
+                                                <span class="team-tag team-tag-@((TeamNumber(player) - 1) % 4)">Team @TeamNumber(player)</span>
                                             }
                                         }
                                         @if (HasWon41(player))
@@ -546,12 +547,15 @@ else
 
     private int TeamNumber(GamePlayer player)
     {
-        if (player.Team == 1 || player.Team == 2) return player.Team;
-        var players = Players.ToList();
-        var idx = players.FindIndex(p => p.Id == player.Id);
-        if (idx < 0) return 1;
-        return (idx / 2) + 1;
+        if (player.Team < 1) return 1;
+        return player.Team;
     }
+
+    private IEnumerable<int> TeamNumbers =>
+        Players
+            .Select(p => TeamNumber(p))
+            .Distinct()
+            .OrderBy(t => t);
 
     private IEnumerable<GamePlayer> TeamPlayers(int team) =>
         Players.Where(p => TeamNumber(p) == team);
@@ -565,7 +569,7 @@ else
         Is41Mode && DisplayScore(player) >= 41 && TeamCanWin(player);
 
     private bool TeamCanWin(GamePlayer player) =>
-        !TwoTeamMode || TeamPlayers(TeamNumber(player)).All(p => p.Score >= 0);
+        !TwoTeamMode || !Is41Mode || TeamPlayers(TeamNumber(player)).All(p => p.Score >= 0);
 
     private async Task ToggleTwoTeamMode(ChangeEventArgs e)
     {
@@ -592,7 +596,7 @@ else
 
     private async Task ChangeTeam(GamePlayer player, string value)
     {
-        if (!int.TryParse(value, out var team) || team < 1 || team > 2) return;
+        if (!int.TryParse(value, out var team) || team < 1 || team > 99) return;
 
         var response = await Http.PutAsync($"/api/match/{Id}/player/{player.Id}/team?team={team}", null);
 
