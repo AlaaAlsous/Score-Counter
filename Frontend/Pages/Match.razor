@@ -48,7 +48,9 @@ else
                     </div>
                     <div class="match-info-item">
                         <strong>Rules:</strong>
-                        @(_match.HighScoreWins ? "Highest score wins" : "Lowest score wins")
+                        @(IsLeekhaMode
+                            ? "Leekha - first player or team to reach 101 loses"
+                            : (_match.HighScoreWins ? "Highest score wins" : "Lowest score wins"))
                     </div>
                     <div class="match-info-item">
                         <strong>Starting Score:</strong> @_match.StartScore
@@ -56,7 +58,7 @@ else
                     @if (_match.MaxScore.HasValue)
                     {
                         <div class="match-info-item">
-                            <strong>Target Score:</strong> @_match.MaxScore.Value
+                            <strong>@(IsLeekhaMode ? "Lose threshold" : "Target Score"):</strong> @_match.MaxScore.Value
                         </div>
                     }
                     <div class="match-info-item">
@@ -69,6 +71,17 @@ else
         <div class="status-bar" style="background: @StatusBarBg; color: @StatusBarColor;">
             @(string.IsNullOrWhiteSpace(_statusMessage) ? "" : _statusMessage)
         </div>
+
+        @if (IsLeekhaMode)
+        {
+            <div class="alert alert-info leekha-rules">
+                 <strong>Leekha:</strong> 4 players. Each player scores individually.
+                 <br />
+                 <img src="images/cards/spade-q.svg" alt="Spader dam" class="card-inline-img card-inline-spade" /> = 13, <img src="images/cards/diamond.svg" alt="Ruter" class="card-inline-img card-inline-diamond" /> = 10, <img src="images/cards/heart.svg" alt="Hjärter" class="card-inline-img card-inline-heart" /> = 1. 
+                 <br />
+                 A player who reaches <strong>101</strong> loses (their team, when teams are enabled).
+            </div>
+        }
 
         <div class="card teams-mode-card">
             <div class="card-body">
@@ -90,6 +103,7 @@ else
                                 <div class="team-name">
                                     Team @team
                                     <span class="team-count">(@teamMembers.Count)</span>
+                                    <span class="team-score">Total: <strong>@TeamScore(team)</strong></span>
                                 </div>
                                 <div class="team-members">
                                     @foreach (var tm in teamMembers)
@@ -164,7 +178,13 @@ else
                                         }
                                     </div>
                                 </td>
-                                <td><span class="score-display">@player.Score</span></td>
+                                <td>
+                                    <span class="score-display">@player.Score</span>
+                                    @if (IsLeekhaMode && player.Score >= 101)
+                                    {
+                                        <span class="bust-badge">💥 Lost</span>
+                                    }
+                                </td>
                                 <td>
                                     @if (!_match.IsFinished)
                                     {
@@ -214,6 +234,37 @@ else
                                                 <div class="progress-41">
                                                     <div class="progress-41-bar @(DisplayScore(player) < 0 ? "negative" : "")" style="width: @(Math.Min(100, Math.Max(0, (double)Math.Abs(DisplayScore(player)) / 41 * 100)))%"></div>
                                                     <span class="progress-41-text">@DisplayScore(player) / 41</span>
+                                                </div>
+                                            </div>
+                                        }
+                                        else if (IsLeekhaMode)
+                                        {
+                                            <div class="score-actions mode-leekha">
+                                                <div class="leekha-card-buttons">
+                                                    <button class="card-btn card-btn-spade" @onclick="() => ChangeScore(player, 13)" title="Spader dam — 13 poäng">
+                                                        <img src="images/cards/spade-q.svg" alt="Spader dam" class="card-btn-img" />
+                                                        <span>+13</span>
+                                                    </button>
+                                                    <button class="card-btn card-btn-diamond" @onclick="() => ChangeScore(player, 10)" title="Ruter — 10 poäng">
+                                                        <img src="images/cards/diamond.svg" alt="Ruter" class="card-btn-img" />
+                                                        <span>+10</span>
+                                                    </button>
+                                                    <button class="card-btn card-btn-heart" @onclick="() => ChangeScore(player, 1)" title="Hjärter — 1 poäng">
+                                                        <img src="images/cards/heart.svg" alt="Hjärter" class="card-btn-img" />
+                                                        <span>+1</span>
+                                                    </button>
+                                                </div>
+                                                <div class="mode-leekha-custom">
+                                                    <span class="custom-score-group">
+                                                        <input type="number"
+                                                               class="custom-score-input"
+                                                               value="@GetCustomAmount(player.Id)"
+                                                               @oninput="e => SetCustomAmount(player.Id, e.Value?.ToString())"
+                                                               placeholder="?"
+                                                               min="0" />
+                                                        <button class="score-btn score-btn-minus" @onclick="() => HandleCustomScore(player, false)">-</button>
+                                                        <button class="score-btn score-btn-plus" @onclick="() => HandleCustomScore(player, true)">+</button>
+                                                    </span>
                                                 </div>
                                             </div>
                                         }
@@ -384,36 +435,86 @@ else
 
             @if (SortedPlayers.Any())
             {
-                // In partners mode, only players whose whole team is at zero or above
-                // are eligible to win. If a teammate is on a negative score, that win
-                // does not count.
-                var eligiblePlayers = SortedPlayers.Where(p => TeamCanWin(p)).ToList();
-                var bestScore = eligiblePlayers.Count > 0 ? eligiblePlayers.Max(p => p.Score) : (int?)null;
-                var winners = bestScore.HasValue
-                    ? eligiblePlayers.Where(p => p.Score == bestScore).ToList()
-                    : new List<GamePlayer>();
+                @if (IsLeekhaMode && TwoTeamMode)
+                {
+                    var result = GetLeekhaResult();
+                    <div class="winner-box">
+                        @if (result.IsDraw)
+                        {
+                            <h4>🏆 Draw</h4>
+                            <p class="winner-name">
+                                @string.Join(" & ", result.WinnerTeams.Select(t => $"Team {t}"))
+                            </p>
+                            <p>@result.Message</p>
+                        }
+                        else if (result.HasWinner)
+                        {
+                            <h4>🏆 Winner</h4>
+                            <p class="winner-name">Team @result.WinnerTeams[0]</p>
+                            <p>@result.Message</p>
+                        }
+                        else
+                        {
+                            <h4>No winner yet</h4>
+                            <p class="winner-name">@result.Message</p>
+                        }
+                    </div>
+                }
+                else if (IsLeekhaMode)
+                {
+                    var losers = GetLeekhaLosers();
+                    <div class="winner-box">
+                        @if (losers.Count > 1)
+                        {
+                            <h4>💥 Losers</h4>
+                            <p class="winner-name">
+                                @string.Join(" & ", losers.Select(l => l.Name))
+                            </p>
+                            <p>reached 101 points and lose</p>
+                        }
+                        else if (losers.Count == 1)
+                        {
+                            <h4>💥 Loser</h4>
+                            <p class="winner-name">@losers[0].Name</p>
+                            <p>reached 101 points and loses</p>
+                        }
+                        else
+                        {
+                            <h4>No loser yet</h4>
+                            <p class="winner-name">No one has reached 101 points yet.</p>
+                        }
+                    </div>
+                }
+                else
+                {
+                    var eligiblePlayers = SortedPlayers.Where(p => TeamCanWin(p)).ToList();
+                    var bestScore = eligiblePlayers.Count > 0 ? eligiblePlayers.Max(p => p.Score) : (int?)null;
+                    var winners = bestScore.HasValue
+                        ? eligiblePlayers.Where(p => p.Score == bestScore).ToList()
+                        : new List<GamePlayer>();
 
-                <div class="winner-box">
-                    @if (winners.Count > 1)
-                    {
-                        <h4>🏆 Draw</h4>
-                        <p class="winner-name">
-                            @string.Join(" & ", winners.Select(w => w.Name))
-                        </p>
-                        <p>@bestScore points each</p>
-                    }
-                    else if (winners.Count == 1)
-                    {
-                        <h4>Winner</h4>
-                        <p class="winner-name">@winners[0].Name</p>
-                        <p>@bestScore points</p>
-                    }
-                    else
-                    {
-                        <h4>No winner</h4>
-                        <p class="winner-name">No team reached the goal with both partners on zero or above.</p>
-                    }
-                </div>
+                    <div class="winner-box">
+                        @if (winners.Count > 1)
+                        {
+                            <h4>🏆 Draw</h4>
+                            <p class="winner-name">
+                                @string.Join(" & ", winners.Select(w => w.Name))
+                            </p>
+                            <p>@bestScore points each</p>
+                        }
+                        else if (winners.Count == 1)
+                        {
+                            <h4>Winner</h4>
+                            <p class="winner-name">@winners[0].Name</p>
+                            <p>@bestScore points</p>
+                        }
+                        else
+                        {
+                            <h4>No winner</h4>
+                            <p class="winner-name">No team reached the goal with both partners on zero or above.</p>
+                        }
+                    </div>
+                }
 
                 <table>
                     <thead>
@@ -490,6 +591,8 @@ else
 
     private bool Is41Mode => _match?.MaxScore == 41;
 
+    private bool IsLeekhaMode => _match?.MaxScore == 101;
+
     private int GetSelectedValue(Guid playerId) =>
         _selectedValues.TryGetValue(playerId, out var val) ? val : 0;
 
@@ -562,6 +665,56 @@ else
 
     private int TeamScore(int team) =>
         TeamPlayers(team).Sum(p => p.Score);
+
+    private LeekhaResult GetLeekhaResult()
+    {
+        var teams = TeamNumbers.ToList();
+        if (teams.Count == 0)
+            return new LeekhaResult { Message = "There are no teams yet." };
+
+        var bustedTeams = teams.Where(t => TeamPlayers(t).Any(p => p.Score >= 101)).ToList();
+
+        if (bustedTeams.Count == 0)
+            return new LeekhaResult { Message = "No team has reached 101 points!" };
+
+        if (bustedTeams.Count == 1)
+        {
+            var loser = bustedTeams[0];
+            var winner = teams.FirstOrDefault(t => t != loser);
+            return new LeekhaResult
+            {
+                WinnerTeams = winner == 0 ? new List<int>() : new List<int> { winner },
+                Message = winner == 0
+                    ? $"Team {loser} reached 101 and loses."
+                    : $"Team {loser} reached 101 and loses — Team {winner} wins!"
+            };
+        }
+
+        var minTotal = bustedTeams.Min(TeamScore);
+        var tiedTeams = bustedTeams.Where(t => TeamScore(t) == minTotal).ToList();
+        return new LeekhaResult
+        {
+            WinnerTeams = tiedTeams,
+            Message = tiedTeams.Count > 1
+                ? $"Several teams reached 101 and tied at {minTotal} points - it's a draw!"
+                : $"Several teams reached 101 - Team {tiedTeams[0]} wins with the lowest total ({minTotal} points)."
+        };
+    }
+
+    private class LeekhaResult
+    {
+        public List<int> WinnerTeams { get; set; } = new();
+        public bool HasWinner => WinnerTeams.Count > 0;
+        public bool IsDraw => WinnerTeams.Count > 1;
+        public string Message { get; set; } = string.Empty;
+    }
+
+    private List<GamePlayer> GetLeekhaLosers()
+    {
+        if (_match is null)
+            return new List<GamePlayer>();
+        return _match.Players.Where(p => p.Score >= 101).ToList();
+    }
 
     private int DisplayScore(GamePlayer player) => player.Score;
 

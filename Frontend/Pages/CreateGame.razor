@@ -23,7 +23,19 @@
             @if (_maxScore == 41)
             {
                 <div class="alert alert-info">
-                    🎯 Special 41-mode: 4 players required, each player chooses between 2, 3, 4, 10, 12, 14, 27.
+                    41 Mode: 4 players required, each player chooses between 2, 3, 4, 10, 12, 14, 27.
+                    <br />
+                    <strong>Players added: @_playerNames.Count / 4</strong>
+                </div>
+            }
+            else if (_maxScore == 101)
+            {
+                <div class="alert alert-info">
+                    Leekha Mode: 4 players required. Each player scores individually.
+                    <br />
+                     <img src="images/cards/spade-q.svg" alt="Spader dam" class="card-inline-img card-inline-spade" /> = 13, <img src="images/cards/diamond.svg" alt="Ruter" class="card-inline-img card-inline-diamond" /> = 10, <img src="images/cards/heart.svg" alt="Hjärter" class="card-inline-img card-inline-heart" /> = 1
+                    <br />
+                    A player reaching 101 loses.
                     <br />
                     <strong>Players added: @_playerNames.Count / 4</strong>
                 </div>
@@ -71,18 +83,18 @@
             }
 
             <label class="checkbox-label">
-                <input type="checkbox" @bind="_playersLocked" disabled="@(_playerNames.Count <= 0)" />
+                <input type="checkbox" @bind="_playersLocked" disabled="@(_playerNames.Count <= 0 || IsLeekhaMode)" />
                 Lock the ability to add more players once the match has started
             </label>
 
             <button type="submit" class="btn btn-primary" @onclick="CreateNewGame"
-                    disabled="@(_maxScore == 41 && _playerNames.Count != 4)">
+                    disabled="@((_maxScore == 41 || _maxScore == 101) && _playerNames.Count != 4)">
                 <span>Create Match</span>
             </button>
-            @if (_maxScore == 41 && _playerNames.Count != 4)
+            @if ((_maxScore == 41 || _maxScore == 101) && _playerNames.Count != 4)
             {
                 <div class="alert alert-danger" style="margin-top: 0.5rem;">
-                    Add exactly 4 players to create a 41-mode match (@_playerNames.Count/4 added).
+                    Add exactly 4 players to create a @(_maxScore == 41 ? "41-mode" : "Leekha-mode") match (@_playerNames.Count/4 added).
                 </div>
             }
         </div>
@@ -113,13 +125,15 @@
     private bool _showErrorPopup = false;
     private string _errorMessage = string.Empty;
 
+    private bool IsLeekhaMode => _maxScore == 101;
+
     private int? MaxScore
     {
         get => _maxScore;
         set
         {
             _maxScore = value;
-            if (value == 41)
+            if (value is 41 or 101)
             {
                 _maxPlayers = 4;
                 _playersLocked = true;
@@ -188,9 +202,11 @@
             return;
         }
 
-        if (_maxScore == 41 && _playerNames.Count != 4)
+        if ((_maxScore == 41 || _maxScore == 101) && _playerNames.Count != 4)
         {
-            ShowError("41-mode requires exactly 4 players. Please add 4 players before creating the match.");
+            ShowError(_maxScore == 41
+                ? "41-mode requires exactly 4 players. Please add 4 players before creating the match."
+                : "Leekha-mode requires exactly 4 players. Please add 4 players before creating the match.");
             return;
         }
 

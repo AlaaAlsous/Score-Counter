@@ -1187,3 +1187,164 @@
     width: 100%;
   }
 }
+
+.mode-leekha {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  min-width: 280px;
+}
+
+.leekha-card-buttons {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.card-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  flex: 1;
+  min-width: 5.5rem;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+  border: 2px solid var(--gray-300);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--gray-700);
+  cursor: pointer;
+  transition:
+    background var(--transition),
+    color var(--transition),
+    border-color var(--transition);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.card-btn-img {
+  height: 1.6rem;
+  width: 1.6rem;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  flex-shrink: 0;
+}
+
+.card-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.card-btn-spade {
+  color: #0f172a;
+  border-color: #0f172a;
+}
+
+.card-btn-spade:hover {
+  background: #0f172a;
+  border-color: #0f172a;
+  color: #ffffff;
+}
+
+.card-btn-diamond {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.card-btn-diamond:hover {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #ffffff;
+}
+
+.card-btn-heart {
+  color: #e11d48;
+  border-color: #e11d48;
+}
+
+.card-btn-heart:hover {
+  background: #e11d48;
+  border-color: #e11d48;
+  color: #ffffff;
+}
+
+[data-theme="dark"] .card-btn {
+  background: var(--gray-100);
+  color: var(--gray-700);
+}
+
+[data-theme="dark"] .card-btn-spade {
+  color: var(--gray-700);
+  border-color: var(--gray-500);
+}
+
+/* Dark mode: make the black spade white so it stays visible */
+[data-theme="dark"] .card-btn-spade .card-btn-img {
+  filter: invert(1);
+}
+
+/* Dark mode: brighten the red suits */
+[data-theme="dark"] .card-btn-diamond .card-btn-img,
+[data-theme="dark"] .card-btn-heart .card-btn-img {
+  filter: brightness(1.6);
+}
+
+/* On hover, suit icons turn white to match the white text */
+.card-btn:hover .card-btn-img {
+  filter: brightness(0) invert(1);
+}
+
+.mode-leekha-custom {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.mode-leekha-custom .custom-score-group {
+  margin-left: 0;
+  padding-left: 0;
+  border-left: none;
+  gap: 0.4rem;
+}
+
+.mode-leekha-custom .score-btn {
+  padding: 0.5rem 1rem;
+  font-size: 1.1rem;
+  min-width: 3rem;
+  min-height: 2.5rem;
+}
+
+.mode-leekha-custom .custom-score-input {
+  min-height: 2.5rem;
+}
+
+.bust-badge {
+  display: inline-block;
+  margin-left: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--danger);
+  background: var(--danger-bg);
+  padding: 0.15rem 0.5rem;
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .mode-leekha {
+    min-width: unset;
+    gap: 0.5rem;
+  }
+
+  .card-btn {
+    min-width: 5rem;
+    padding: 0.6rem 0.5rem;
+    font-size: 0.95rem;
+  }
+}
+

@@ -840,3 +840,20 @@ table tbody tr:last-child td {
     overflow-y: auto;
   }
 }
+
+.card-inline-img {
+  height: 1em;
+  width: 1em;
+  object-fit: contain;
+  vertical-align: middle;
+}
+
+[data-theme="dark"] .card-inline-spade {
+  filter: invert(1);
+}
+
+[data-theme="dark"] .card-inline-diamond,
+[data-theme="dark"] .card-inline-heart {
+  filter: brightness(1.6);
+}
+
