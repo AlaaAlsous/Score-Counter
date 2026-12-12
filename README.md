@@ -4,12 +4,12 @@
 ![C#](https://img.shields.io/badge/C%23-239120?logo=csharp&logoColor=white)
 ![ASP.NET Core](https://img.shields.io/badge/ASP.NET%20Core-5C2D91?logo=dotnet&logoColor=white)
 ![Blazor WebAssembly](https://img.shields.io/badge/Blazor%20WebAssembly-512BD4?logo=blazor&logoColor=white)
-![Azure](https://img.shields.io/badge/Azure-0078D4?logo=microsoftazure&logoColor=white)
-![Azure SQL](https://img.shields.io/badge/Azure%20SQL-CC2927?logo=microsoftsqlserver&logoColor=white)
-![Azure Key Vault](https://img.shields.io/badge/Azure%20Key%20Vault-0078D4?logo=microsoftazure&logoColor=white)
-![Azure SQL Database](https://img.shields.io/badge/Azure%20SQL%20Database-CC2927?logo=microsoftsqlserver&logoColor=white)
 ![SignalR](https://img.shields.io/badge/SignalR-512BD4?logo=dotnet&logoColor=white)
 ![Entity Framework Core](https://img.shields.io/badge/EF%20Core-68217A?logo=dotnet&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![Azure App Service](https://img.shields.io/badge/Azure%20App%20Service-0078D4?logo=microsoftazure&logoColor=white)
+![Azure SQL Database](https://img.shields.io/badge/Azure%20SQL%20Database-CC2927?logo=microsoftsqlserver&logoColor=white)
+![Azure Key Vault](https://img.shields.io/badge/Azure%20Key%20Vault-0078D4?logo=microsoftazure&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green)
 
 <p align="center">
@@ -45,6 +45,8 @@ Systemet låter användare:
 - Klona eller återställa matcher
 - Avsluta matcher och visa resultat med vinnare eller oavgjort (draw)
 - Dela matcher via QR-kod
+- Spela i lag med lagläge och lagpoäng
+- Spela kortspelen 41 och Leekha med egna regler
 - Följa uppdateringar direkt via SignalR på alla enheter
 
 ---
@@ -63,6 +65,22 @@ Systemet låter användare:
 - Resultat-popup med vinnare, oavgjort (draw) och fullständig placeringstabell
 - QR-kodsdelning för att gå direkt till matchen
 - Kopiera matchlänk
+
+### Spellägen
+
+- **Vanligt läge:** välj om högst eller lägst poäng vinner, med valfri målpoäng
+- **41-läge** (Max Score 41): kräver exakt 4 spelare; varje spelare väljer mellan 2, 3, 4, 10, 12, 14 och 27
+- **Leekha-läge** (Max Score 101): kräver exakt 4 spelare som räknar poäng var för sig (spader dam = 13, ruter = 10, hjärter = 1); den som når 101 förlorar
+
+I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
+
+### Lagläge
+
+- Slå på lag ("Enable teams") direkt i matchvyn
+- Placera spelare i lag
+- Varje lag visar sina medlemmar och lagets totala poäng
+- I Leekha-läget förlorar hela laget när en spelare når 101
+- Ändringar synkas i realtid till alla klienter
 
 ### Spelare
 
@@ -108,6 +126,8 @@ Systemet låter användare:
 - PlayerHistoryRemoved
 - MatchFinished
 - MatchReset
+- PlayerTeamChanged
+- TwoTeamModeChanged
 
 ---
 
@@ -152,6 +172,7 @@ Projektet är uppdelat i tre huvuddelar:
 - `POST /api/match/{id}/clone` → Klona match
 - `POST /api/match/{id}/finish` → Avsluta match
 - `GET /api/match/{id}/history` → Hämta poänghistorik
+- `POST /api/match/{id}/teams` → Slå på eller av lagläge
 
 ---
 
@@ -160,6 +181,7 @@ Projektet är uppdelat i tre huvuddelar:
 - `POST /api/match/{id}/player` → Lägg till spelare
 - `PUT /api/match/{id}/player/{playerId}/score` → Uppdatera poäng
 - `PUT /api/match/{id}/player/{playerId}/name` → Byt namn
+- `PUT /api/match/{id}/player/{playerId}/team` → Byt lag för spelare
 - `DELETE /api/match/{id}/player/{playerId}` → Ta bort spelare
 
 ---
