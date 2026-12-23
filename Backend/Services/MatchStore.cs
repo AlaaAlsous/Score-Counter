@@ -34,6 +34,7 @@ public class MatchStore
             .Select(n => n.Trim())
             .ToList() ?? new List<string>();
 
+        var now = DateTimeOffset.UtcNow;
         var match = new GameMatch
         {
             Id = GenerateUniqueId(),
@@ -49,6 +50,8 @@ public class MatchStore
             Players = playerNames
                 .Select((n, i) => new GamePlayer
                 {
+                    // Players are sorted by Id, so each one needs a later timestamp than the one before.
+                    Id = Guid.CreateVersion7(now.AddMilliseconds(i)),
                     Name = n,
                     Score = request.StartScore,
                     Team = request.TwoTeamMode ? (i / 2) + 1 : 1
@@ -73,6 +76,7 @@ public class MatchStore
             .Include(m => m.Players)
             .FirstOrDefault(m => m.Id == id);
 
+        match?.Players.Sort((a, b) => a.Id.CompareTo(b.Id));
         return match != null;
     }
 
@@ -114,6 +118,7 @@ public class MatchStore
 
         newPlayer = new GamePlayer
         {
+            Id = Guid.CreateVersion7(),
             Name = playerName.Trim(),
             Score = match.StartScore,
             GameMatchId = matchId,
@@ -212,35 +217,52 @@ public class MatchStore
 
     public bool UpdatePlayerScore(string matchId, Guid playerId, int? newScore, int? amount, string? operation, out GamePlayer? updated, out ScoreEntry? entry)
     {
-        entry = null;
-        updated = _db.Players.FirstOrDefault(p => p.Id == playerId && p.GameMatchId == matchId);
-        if (updated == null) return false;
+        (updated, entry) = _db.Database.CreateExecutionStrategy().Execute(() =>
+        {
+            _db.ChangeTracker.Clear();
+            using var transaction = _db.Database.BeginTransaction();
 
-        var scoreBefore = updated.Score;
+            // Locks the row, so that simultaneous changes are added up instead of overwriting each other.
+            var players = _db.Players.Where(p => p.Id == playerId && p.GameMatchId == matchId);
+            players.ExecuteUpdate(s => s.SetProperty(p => p.Score, p => p.Score));
+
+            var result = ChangeScore(players.FirstOrDefault(), newScore, amount, operation);
+            _db.SaveChanges();
+            transaction.Commit();
+            return result;
+        });
+
+        return updated != null;
+    }
+
+    private (GamePlayer? Player, ScoreEntry? Entry) ChangeScore(GamePlayer? player, int? newScore, int? amount, string? operation)
+    {
+        if (player == null) return (null, null);
+
+        var scoreBefore = player.Score;
 
         if (newScore.HasValue)
-            updated.Score = newScore.Value;
+            player.Score = newScore.Value;
         else if (amount.HasValue && !string.IsNullOrWhiteSpace(operation))
-            updated.Score += operation == "decrease" ? -amount.Value : amount.Value;
-
-        var delta = updated.Score - scoreBefore;
-        if (delta != 0)
         {
-            entry = new ScoreEntry
-            {
-                GameMatchId = matchId,
-                PlayerId = playerId,
-                PlayerName = updated.Name,
-                ScoreBefore = scoreBefore,
-                ScoreAfter = updated.Score,
-                Delta = delta,
-                Timestamp = DateTime.UtcNow
-            };
-            _db.ScoreEntries.Add(entry);
+            var sum = operation == "decrease" ? (long)scoreBefore - amount.Value : (long)scoreBefore + amount.Value;
+            player.Score = (int)Math.Clamp(sum, int.MinValue, int.MaxValue);
         }
 
-        _db.SaveChanges();
-        return true;
+        if (player.Score == scoreBefore) return (player, null);
+
+        var entry = new ScoreEntry
+        {
+            GameMatchId = player.GameMatchId,
+            PlayerId = player.Id,
+            PlayerName = player.Name,
+            ScoreBefore = scoreBefore,
+            ScoreAfter = player.Score,
+            Delta = player.Score - scoreBefore,
+            Timestamp = DateTime.UtcNow
+        };
+        _db.ScoreEntries.Add(entry);
+        return (player, entry);
     }
 
     public List<ScoreEntry> GetScoreHistory(string matchId)
