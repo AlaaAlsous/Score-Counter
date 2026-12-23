@@ -611,6 +611,14 @@
   margin-bottom: 0.75rem;
 }
 
+.undo-btn {
+  margin-left: auto;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .history-by-player {
   display: flex;
   flex-direction: column;

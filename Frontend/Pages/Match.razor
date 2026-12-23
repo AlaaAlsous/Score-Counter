@@ -5,6 +5,7 @@
 @inject HttpClient Http
 @inject NavigationManager Nav
 @inject IJSRuntime JS
+@inject RecentMatches RecentMatches
 
 @using Microsoft.AspNetCore.SignalR.Client
 @using QRCoder
@@ -306,7 +307,16 @@ else
 
         @if (_scoreHistory.Count > 0)
         {
-            <div class="section-title">Score History</div>
+            <div class="section-title">
+                Score History
+                @if (!_match.IsFinished)
+                {
+                    var last = _scoreHistory[0];
+                    <button type="button" class="btn btn-outline btn-sm undo-btn" disabled="@_isUndoing" @onclick="() => UndoScore(last)">
+                        ↩️ Undo @last.PlayerName @last.Delta.ToString("+0;-0")
+                    </button>
+                }
+            </div>
             <div class="history-by-player">
                 @foreach (var group in HistoryByPlayer)
                 {
@@ -487,13 +497,24 @@ else
                         }
                     </div>
                 }
+                else if (TwoTeamMode && !Is41Mode && TeamNumbers.Count() > 1)
+                {
+                    var teams = MatchResults.WinningTeams(_match);
+
+                    <div class="winner-box">
+                        <h4>🏆 @(teams.Count > 1 ? "Draw" : "Winner")</h4>
+                        <p class="winner-name">@string.Join(" & ", teams.Select(t => $"Team {t.Team}"))</p>
+                        @foreach (var team in teams)
+                        {
+                            <p>@string.Join(", ", TeamPlayers(team.Team).Select(p => p.Name))</p>
+                        }
+                        <p>@teams[0].Score points@(teams.Count > 1 ? " each" : "")</p>
+                    </div>
+                }
                 else
                 {
-                    var eligiblePlayers = SortedPlayers.Where(p => TeamCanWin(p)).ToList();
-                    var bestScore = eligiblePlayers.FirstOrDefault()?.Score;
-                    var winners = bestScore.HasValue
-                        ? eligiblePlayers.Where(p => p.Score == bestScore).ToList()
-                        : new List<GamePlayer>();
+                    var winners = MatchResults.WinningPlayers(_match);
+                    var bestScore = winners.FirstOrDefault()?.Score;
 
                     <div class="winner-box">
                         @if (winners.Count > 1)
@@ -650,11 +671,7 @@ else
 
     private int TargetScore => Is41Mode ? 41 : _match?.MaxScore ?? 0;
 
-    private int TeamNumber(GamePlayer player)
-    {
-        if (player.Team < 1) return 1;
-        return player.Team;
-    }
+    private int TeamNumber(GamePlayer player) => MatchResults.TeamNumber(player);
 
     private IEnumerable<int> TeamNumbers =>
         Players
@@ -721,10 +738,7 @@ else
     private int DisplayScore(GamePlayer player) => player.Score;
 
     private bool HasWon41(GamePlayer player) =>
-        Is41Mode && DisplayScore(player) >= 41 && TeamCanWin(player);
-
-    private bool TeamCanWin(GamePlayer player) =>
-        !TwoTeamMode || !Is41Mode || TeamPlayers(TeamNumber(player)).All(p => p.Score >= 0);
+        _match is not null && Is41Mode && DisplayScore(player) >= 41 && MatchResults.CanWin(_match, player);
 
     private async Task ToggleTwoTeamMode(ChangeEventArgs e)
     {
@@ -874,6 +888,12 @@ else
             InvokeAsync(StateHasChanged);
         });
 
+        _hub.On<Guid, Guid, int>("ScoreUndone", (entryId, playerId, score) =>
+        {
+            ApplyUndo(entryId, playerId, score);
+            InvokeAsync(StateHasChanged);
+        });
+
         _hub.On<string>("PlayerHistoryRemoved", playerName =>
         {
             _scoreHistory.RemoveAll(e => e.PlayerName == playerName);
@@ -988,6 +1008,10 @@ else
             {
                 ShowError("Could not load the match.");
             }
+            else
+            {
+                await RecentMatches.Add(_match);
+            }
         }
         catch
         {
@@ -1057,6 +1081,44 @@ else
         {
             _scoreLock.Release();
         }
+    }
+
+    private bool _isUndoing;
+
+    private async Task UndoScore(ScoreEntry entry)
+    {
+        _isUndoing = true;
+        await _scoreLock.WaitAsync();
+        try
+        {
+            var response = await Http.PostAsync($"/api/match/{Id}/history/{entry.Id}/undo", null);
+
+            if (response.IsSuccessStatusCode)
+            {
+                var player = await response.Content.ReadFromJsonAsync<GamePlayer>();
+                ApplyUndo(entry.Id, entry.PlayerId, player!.Score);
+                _statusMessage = $"{entry.PlayerName}: {entry.Delta:+0;-0} undone.";
+                _ = HideStatusMessage();
+            }
+            else
+            {
+                ShowError((await response.Content.ReadAsStringAsync()).Trim('"'));
+            }
+        }
+        finally
+        {
+            _scoreLock.Release();
+            _isUndoing = false;
+        }
+    }
+
+    private void ApplyUndo(Guid entryId, Guid playerId, int score)
+    {
+        if (_scoreHistory.RemoveAll(e => e.Id == entryId) == 0) return;
+
+        var player = _match?.Players.FirstOrDefault(p => p.Id == playerId);
+        if (player is not null)
+            player.Score = score;
     }
 
     private void ShowResults()
