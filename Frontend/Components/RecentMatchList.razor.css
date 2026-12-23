@@ -1,0 +1,61 @@
+.recent-matches-card {
+  max-width: 520px;
+  margin: 2rem auto;
+}
+
+.recent-matches {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.recent-matches li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.recent-matches li:last-child {
+  border-bottom: none;
+}
+
+.recent-match-link {
+  flex: 1;
+  min-width: 0;
+  padding: 0.75rem 1.5rem;
+  color: var(--text-color);
+  text-decoration: none;
+}
+
+.recent-match-link:hover {
+  background: var(--table-hover-bg);
+}
+
+.recent-match-name,
+.recent-match-info {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.recent-match-name {
+  font-weight: 600;
+}
+
+.recent-match-info {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.recent-match-remove {
+  padding: 0.75rem 1.25rem;
+  border: none;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.recent-match-remove:hover {
+  color: var(--danger);
+}

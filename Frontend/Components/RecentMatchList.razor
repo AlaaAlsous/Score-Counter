@@ -1,0 +1,38 @@
+@using Frontend.Services
+@inject RecentMatches RecentMatches
+
+@if (_matches.Count > 0)
+{
+    <div class="card recent-matches-card">
+        <div class="card-header">
+            <h3>🕘 Recent Matches</h3>
+        </div>
+        <ul class="recent-matches">
+            @foreach (var match in _matches)
+            {
+                <li @key="match.Id">
+                    <a class="recent-match-link" href="/match/@match.Id">
+                        <span class="recent-match-name">@match.GameName</span>
+                        <span class="recent-match-info">@match.Id · @match.OpenedAt.ToLocalTime().ToString("g")</span>
+                    </a>
+                    <button type="button" class="recent-match-remove" @onclick="() => Remove(match.Id)" title="Remove from list">✕</button>
+                </li>
+            }
+        </ul>
+    </div>
+}
+
+@code {
+    private List<RecentMatch> _matches = [];
+
+    protected override async Task OnInitializedAsync()
+    {
+        _matches = await RecentMatches.GetAll();
+    }
+
+    private async Task Remove(string id)
+    {
+        await RecentMatches.Remove(id);
+        _matches = await RecentMatches.GetAll();
+    }
+}
