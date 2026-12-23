@@ -65,6 +65,7 @@ Systemet låter användare:
 - Resultat-popup med vinnare, oavgjort (draw) och fullständig placeringstabell
 - QR-kodsdelning för att gå direkt till matchen
 - Kopiera matchlänk
+- Senaste matcherna visas på startsidan (sparas bara i webbläsaren)
 
 ### Spellägen
 
@@ -79,6 +80,7 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
 - Slå på lag ("Enable teams") direkt i matchvyn
 - Placera spelare i lag
 - Varje lag visar sina medlemmar och lagets totala poäng
+- I vanligt läge vinner laget med bäst total poäng
 - I Leekha-läget förlorar hela laget när en spelare når 101
 - Ändringar synkas i realtid till alla klienter
 
@@ -96,6 +98,7 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
 - Öka poäng (+1, +5)
 - Minska poäng (-1, -5)
 - Anpassad poängändring (ange valfritt antal)
+- Ångra den senaste poängändringen
 - Optimistisk UI-uppdatering — poängen visas direkt, återställs vid fel
 - Realtidsuppdatering
 
@@ -120,6 +123,7 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
 
 - ScoreChanged
 - ScoreHistoryEntry
+- ScoreUndone
 - PlayerAdded
 - PlayerRemoved
 - PlayerRenamed
@@ -174,6 +178,7 @@ Projektet är uppdelat i tre huvuddelar:
 - `POST /api/match/{id}/clone` → Klona match
 - `POST /api/match/{id}/finish` → Avsluta match
 - `GET /api/match/{id}/history` → Hämta poänghistorik
+- `POST /api/match/{id}/history/{entryId}/undo` → Ångra en spelares senaste poängändring
 - `POST /api/match/{id}/teams` → Slå på eller av lagläge
 
 ---
@@ -210,6 +215,14 @@ Endpoint: /matchevents
 cd Backend
 dotnet run
 ```
+
+## Tester
+
+```
+dotnet test Tests
+```
+
+Testerna använder en egen tillfällig databas.
 
 ## Konfiguration
 
