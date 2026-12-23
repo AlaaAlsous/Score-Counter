@@ -5,30 +5,48 @@
 
 .recent-matches {
   list-style: none;
-  padding: 0;
+  padding: 0.5rem;
   margin: 0;
 }
 
 .recent-matches li {
   display: flex;
   align-items: center;
-  border-bottom: 1px solid var(--border-color);
+  border-radius: var(--radius);
+  transition: background var(--transition);
 }
 
-.recent-matches li:last-child {
-  border-bottom: none;
+.recent-matches li:hover {
+  background: var(--primary-light);
 }
 
 .recent-match-link {
   flex: 1;
   min-width: 0;
-  padding: 0.75rem 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.65rem 0.25rem 0.65rem 1rem;
+  border-radius: var(--radius);
   color: var(--text-color);
   text-decoration: none;
 }
 
-.recent-match-link:hover {
-  background: var(--table-hover-bg);
+.recent-match-badge {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.recent-match-text {
+  min-width: 0;
 }
 
 .recent-match-name,
@@ -44,18 +62,31 @@
 }
 
 .recent-match-info {
+  margin-top: 0.1rem;
   font-size: 0.8rem;
   color: var(--text-muted);
 }
 
 .recent-match-remove {
-  padding: 0.75rem 1.25rem;
+  flex-shrink: 0;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-right: 0.25rem;
   border: none;
+  border-radius: var(--radius);
   background: none;
   color: var(--text-muted);
   cursor: pointer;
+  transition: all var(--transition);
 }
 
 .recent-match-remove:hover {
+  background: var(--danger-bg);
   color: var(--danger);
+}
+
+.recent-match-link:focus-visible,
+.recent-match-remove:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
 }

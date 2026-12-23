@@ -1,3 +1,4 @@
+@using System.Globalization
 @using Frontend.Services
 @inject RecentMatches RecentMatches
 
@@ -12,10 +13,13 @@
             {
                 <li @key="match.Id">
                     <a class="recent-match-link" href="/match/@match.Id">
-                        <span class="recent-match-name">@match.GameName</span>
-                        <span class="recent-match-info">@match.Id · @match.OpenedAt.ToLocalTime().ToString("g")</span>
+                        <span class="recent-match-badge" aria-hidden="true">@StringInfo.GetNextTextElement(match.GameName.Trim()).ToUpper()</span>
+                        <span class="recent-match-text">
+                            <span class="recent-match-name">@match.GameName</span>
+                            <span class="recent-match-info">@TimeAgo(match.OpenedAt) · @match.Id</span>
+                        </span>
                     </a>
-                    <button type="button" class="recent-match-remove" @onclick="() => Remove(match.Id)" title="Remove from list">✕</button>
+                    <button type="button" class="recent-match-remove" @onclick="() => Remove(match.Id)" title="Remove from list" aria-label="Remove @match.GameName from list">✕</button>
                 </li>
             }
         </ul>
@@ -34,5 +38,15 @@
     {
         await RecentMatches.Remove(id);
         _matches = await RecentMatches.GetAll();
+    }
+
+    private static string TimeAgo(DateTime openedAt)
+    {
+        var age = DateTime.UtcNow - openedAt;
+        if (age.TotalMinutes < 1) return "Just now";
+        if (age.TotalHours < 1) return $"{(int)age.TotalMinutes} min ago";
+        if (age.TotalDays < 1) return $"{(int)age.TotalHours} h ago";
+        if (age.TotalDays < 7) return $"{(int)age.TotalDays} d ago";
+        return openedAt.ToLocalTime().ToString("d MMM yyyy");
     }
 }
