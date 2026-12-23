@@ -5,6 +5,25 @@ using Shared;
 
 public static class MatchEndpoints
 {
+    private static readonly string PlayerNameTooLong = $"Player names can have at most {MatchLimits.PlayerNameLength} characters.";
+
+    private static string? ValidateMatch(MatchRequestDto request)
+    {
+        if (request.GameName.Length > MatchLimits.GameNameLength)
+            return $"GameName can have at most {MatchLimits.GameNameLength} characters.";
+        if (request.MaxPlayers < 0 || request.MaxPlayers > MatchLimits.Players)
+            return $"MaxPlayers must be between 0 and {MatchLimits.Players}.";
+
+        var names = (request.PlayerNames ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList();
+        if (names.Count > (request.MaxPlayers > 0 ? request.MaxPlayers : MatchLimits.Players))
+            return "There are more players than the match allows.";
+        if (names.Any(n => n.Length > MatchLimits.PlayerNameLength))
+            return PlayerNameTooLong;
+        if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
+            return "Player names must be unique.";
+        return null;
+    }
+
     public static void MapMatchEndpoints(this WebApplication app)
     {
         app.MapGet("/api/match/{id}", (string id, MatchStore store) =>
@@ -20,6 +39,8 @@ public static class MatchEndpoints
         {
             if (string.IsNullOrWhiteSpace(request.GameName))
                 return Results.BadRequest("GameName is required.");
+            if (ValidateMatch(request) is { } error)
+                return Results.BadRequest(error);
             var match = store.CreateMatch(request);
             var url = $"/match/{match.Id}";
             return Results.Created(url, new MatchResponseDto { Id = match.Id, Url = url });
@@ -69,10 +90,10 @@ public static class MatchEndpoints
             };
             var clonedMatch = store.CreateMatch(cloneRequest);
 
-            foreach (var originalPlayer in match.Players)
+            foreach (var (originalPlayer, clonedPlayer) in match.Players.Zip(clonedMatch.Players.ToList()))
             {
-                var clonedPlayer = clonedMatch.Players.FirstOrDefault(p => p.Name == originalPlayer.Name);
-                if (clonedPlayer is not null && clonedPlayer.Score != originalPlayer.Score)
+                store.UpdatePlayerTeam(clonedMatch.Id, clonedPlayer.Id, originalPlayer.Team, out _, out _);
+                if (clonedPlayer.Score != originalPlayer.Score)
                 {
                     store.UpdatePlayerScore(clonedMatch.Id, clonedPlayer.Id, originalPlayer.Score, null, null, out _, out _);
                 }
@@ -86,10 +107,13 @@ public static class MatchEndpoints
         {
             if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
             if (string.IsNullOrWhiteSpace(playerName)) return Results.BadRequest("Player name is required.");
+            playerName = playerName.Trim();
+            if (playerName.Length > MatchLimits.PlayerNameLength) return Results.BadRequest(PlayerNameTooLong);
             if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");
             if (match!.IsFinished) return Results.BadRequest("Match is finished and cannot be modified.");
             if (match.PlayersLocked) return Results.BadRequest("Players are locked for this match.");
             if (match.MaxPlayers > 0 && match.Players.Count >= match.MaxPlayers) return Results.BadRequest("Match is full.");
+            if (match.Players.Count >= MatchLimits.Players) return Results.BadRequest("Match is full.");
             if (match.Players.Any(p => p.Name.Equals(playerName, StringComparison.OrdinalIgnoreCase)))
                 return Results.BadRequest("Player name already exists in this match.");
 
@@ -121,6 +145,7 @@ public static class MatchEndpoints
             if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
             if (string.IsNullOrWhiteSpace(playerId)) return Results.BadRequest("Player ID is required.");
             if (string.IsNullOrWhiteSpace(newName)) return Results.BadRequest("New name is required.");
+            if (newName.Trim().Length > MatchLimits.PlayerNameLength) return Results.BadRequest(PlayerNameTooLong);
             if (!store.CheckNameForUniqueness(id, newName, playerId)) return Results.BadRequest("Name is already taken.");
             if (!Guid.TryParse(playerId, out var playerGuid)) return Results.BadRequest("Invalid player ID.");
             if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");

@@ -12,7 +12,7 @@
     <div class="card-body">
         <div class="create-game-form">
             <label for="gameName">Game Name</label>
-            <input id="gameName" class="form-input" @bind="_gameName" placeholder="E.g. Yahtzee, Billiards, Card Game..." />
+            <input id="gameName" class="form-input" maxlength="@MatchLimits.GameNameLength" @bind="_gameName" placeholder="E.g. Yahtzee, Billiards, Card Game..." />
 
             <label for="startScore">Starting Score</label>
             <input id="startScore" class="form-input" type="number" @bind="_startScore" />
@@ -50,7 +50,7 @@
 
             <label for="maxPlayers">Max Players</label>
             <input id="maxPlayers" class="form-input" type="number" 
-                   @bind="MaxPlayers" min="1" />
+                   @bind="MaxPlayers" min="1" max="@MatchLimits.Players" />
 
             @if (_playerNames.Count >= _maxPlayers && _maxPlayers > 0)
             {
@@ -59,7 +59,7 @@
 
             <label for="player">Add Player</label>
             <div style="display: flex; gap: 0.5rem;">
-                <input id="player" class="form-input" @bind="_player" @onkeyup="HandleKey"
+                <input id="player" class="form-input" maxlength="@MatchLimits.PlayerNameLength" @bind="_player" @onkeyup="HandleKey"
                        placeholder="Player name"
                        disabled="@(_playerNames.Count >= _maxPlayers && _maxPlayers > 0)" />
                 <button type="button" class="btn btn-primary"
@@ -152,6 +152,11 @@
                 _maxPlayers = minimum;
                 ShowError($"Cannot set Max Players below {minimum}. You already have {_playerNames.Count} player(s) added.");
             }
+            else if (value > MatchLimits.Players)
+            {
+                _maxPlayers = MatchLimits.Players;
+                ShowError($"A match can have at most {MatchLimits.Players} players.");
+            }
             else
             {
                 _maxPlayers = value;
@@ -166,7 +171,7 @@
             return;
         }
 
-        if (_playerNames.Contains(_player))
+        if (_playerNames.Contains(_player.Trim(), StringComparer.OrdinalIgnoreCase))
         {
             ShowError("Player already exists. Enter a different player name.");
             return;
@@ -178,7 +183,7 @@
             return;
         }
 
-        _playerNames.Add(_player);
+        _playerNames.Add(_player.Trim());
         _player = "";
     }
 
@@ -241,6 +246,11 @@
             {
                 NavManager.NavigateTo("/");
             }
+        }
+        else
+        {
+            var message = (await response.Content.ReadAsStringAsync()).Trim('"');
+            ShowError(string.IsNullOrWhiteSpace(message) ? "Could not create the match." : message);
         }
     }
 

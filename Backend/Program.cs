@@ -7,6 +7,7 @@ using Azure.Identity;
 using Backend.Hubs;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
