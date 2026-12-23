@@ -77,11 +77,17 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// Browsers and Cloudflare must ask for changes, or they keep showing old files after a deploy.
+var staticFiles = new StaticFileOptions
+{
+    OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache"
+};
+
 app.UseBlazorFrameworkFiles();
-app.UseStaticFiles();
+app.UseStaticFiles(staticFiles);
 app.UseCors();
 app.MapMatchEndpoints();
 app.MapHub<MatchEventHub>("/matchevents");
-app.MapFallbackToFile("index.html");
+app.MapFallbackToFile("index.html", staticFiles);
 
 app.Run();
