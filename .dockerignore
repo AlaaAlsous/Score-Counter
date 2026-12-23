@@ -1,0 +1,15 @@
+**/bin/
+**/obj/
+**/*.db
+**/*.db-shm
+**/*.db-wal
+**/*.env
+**/.env*
+.git/
+.vs/
+.vscode/
+.idea/
+Images/
+deploy.ps1
+deploy.zip
+README.md
