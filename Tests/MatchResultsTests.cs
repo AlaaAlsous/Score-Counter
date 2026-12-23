@@ -1,0 +1,68 @@
+using Shared;
+using Xunit;
+
+namespace Tests;
+
+public class MatchResultsTests
+{
+    [Theory]
+    [InlineData(true, "Bo")]
+    [InlineData(false, "Anna")]
+    public void WinningPlayers_FollowsTheGoalOfTheGame(bool highScoreWins, string expected)
+    {
+        var match = Match(highScoreWins, ("Anna", 3, 1), ("Bo", 50, 1));
+
+        Assert.Equal([expected], MatchResults.WinningPlayers(match).Select(p => p.Name));
+    }
+
+    [Fact]
+    public void WinningPlayers_ReturnsEveryoneInADraw()
+    {
+        var match = Match(true, ("Anna", 7, 1), ("Bo", 7, 1), ("Cia", 2, 1));
+
+        Assert.Equal(["Anna", "Bo"], MatchResults.WinningPlayers(match).Select(p => p.Name));
+    }
+
+    [Theory]
+    [InlineData(true, 2, 18)]
+    [InlineData(false, 1, 15)]
+    public void WinningTeams_ComparesTeamTotals(bool highScoreWins, int team, int score)
+    {
+        var match = Match(highScoreWins, ("Anna", 15, 1), ("Bo", 9, 2), ("Cia", 0, 1), ("Dan", 9, 2));
+
+        Assert.Equal([new TeamScore(team, score)], MatchResults.WinningTeams(match));
+    }
+
+    [Fact]
+    public void WinningTeams_ReturnsAllTeamsInADraw()
+    {
+        var match = Match(true, ("Anna", 5, 1), ("Bo", 5, 2));
+
+        Assert.Equal([1, 2], MatchResults.WinningTeams(match).Select(t => t.Team));
+    }
+
+    [Fact]
+    public void WinningPlayers_In41Mode_SkipsTeamsWithANegativePlayer()
+    {
+        var match = Match(true, ("Anna", 41, 1), ("Bo", 20, 2), ("Cia", -1, 1), ("Dan", 10, 2));
+        match.MaxScore = 41;
+        match.TwoTeamMode = true;
+
+        Assert.Equal(["Bo"], MatchResults.WinningPlayers(match).Select(p => p.Name));
+    }
+
+    [Fact]
+    public void NoPlayers_GivesNoWinner()
+    {
+        var match = Match(true);
+
+        Assert.Empty(MatchResults.WinningPlayers(match));
+        Assert.Empty(MatchResults.WinningTeams(match));
+    }
+
+    private static GameMatch Match(bool highScoreWins, params (string Name, int Score, int Team)[] players) => new()
+    {
+        HighScoreWins = highScoreWins,
+        Players = players.Select(p => new GamePlayer { Name = p.Name, Score = p.Score, Team = p.Team }).ToList()
+    };
+}
