@@ -25,6 +25,16 @@ if (builder.Environment.IsDevelopment())
     builder.Services.AddDbContext<AppDbContext>(options =>
         options.UseSqlite("Data Source=scorecounter.db"));
 }
+else if (Environment.GetEnvironmentVariable("DATABASE_URL") is { } databaseUrl && !string.IsNullOrWhiteSpace(databaseUrl))
+{
+    var connectionString = PostgresConnection.FromUrl(databaseUrl);
+    builder.Services.AddDbContext<AppDbContext>(options =>
+        options.UseNpgsql(connectionString, npgsqlOptions =>
+            npgsqlOptions.EnableRetryOnFailure(
+                maxRetryCount: 5,
+                maxRetryDelay: TimeSpan.FromSeconds(10),
+                errorCodesToAdd: null)));
+}
 else
 {
     var connectionString = Environment.GetEnvironmentVariable("SqlScoreCounterConnectionString");
