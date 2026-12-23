@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Shared;
@@ -19,8 +20,8 @@ public class AppDbContext : DbContext
             .Entity<GameMatch>()
             .Property(m => m.OriginalPlayerNames)
             .HasConversion(
-                v => string.Join(',', v),
-                v => v.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList()
+                v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                v => ParseNames(v)
             )
             .Metadata.SetValueComparer(
                 new ValueComparer<List<string>>(
@@ -29,5 +30,18 @@ public class AppDbContext : DbContext
                     c => c.ToList()
                 )
             );
+    }
+
+    // Matches saved before the names were stored as JSON have them separated by commas.
+    private static List<string> ParseNames(string value)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(value) ?? new();
+        }
+        catch (JsonException)
+        {
+            return value.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+        }
     }
 }
