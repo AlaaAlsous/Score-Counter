@@ -1,6 +1,7 @@
 @page "/match/{id}"
 @using System.Linq
 @using Shared
+@using Frontend.Services
 @inject HttpClient Http
 @inject NavigationManager Nav
 @inject IJSRuntime JS
@@ -62,7 +63,7 @@ else
                         </div>
                     }
                     <div class="match-info-item">
-                        <strong>Created:</strong> @_match.CreatedAt.ToString("g")
+                        <strong>Created:</strong> @_match.CreatedAt.ToLocalTime().ToString("g")
                     </div>
                 </div>
             </div>
@@ -150,6 +151,7 @@ else
                                         <input value="@(_editingPlayerId == player.Id ? _editingName : player.Name)"
                                                readonly="@_match.IsFinished"
                                                class="player-name-input"
+                                               maxlength="@MatchLimits.PlayerNameLength"
                                                @oninput="e => StartEditName(player, e.Value?.ToString() ?? string.Empty)"
                                                @onchange="e => ConfirmEditName(player)" />
                                         @if (TwoTeamMode)
@@ -343,7 +345,7 @@ else
                 <div class="card-body">
                     <div class="section-title" style="margin-bottom: 0.75rem;">Add Player</div>
                     <div class="add-player-row">
-                        <input class="form-input" @bind="_newPlayerName" @onkeyup="HandleKey" placeholder="Player name" />
+                        <input class="form-input" maxlength="@MatchLimits.PlayerNameLength" @bind="_newPlayerName" @onkeyup="HandleKey" placeholder="Player name" />
                         <button type="button" class="btn btn-primary" @onclick="AddPlayer">Add</button>
                     </div>
                 </div>
@@ -488,7 +490,7 @@ else
                 else
                 {
                     var eligiblePlayers = SortedPlayers.Where(p => TeamCanWin(p)).ToList();
-                    var bestScore = eligiblePlayers.Count > 0 ? eligiblePlayers.Max(p => p.Score) : (int?)null;
+                    var bestScore = eligiblePlayers.FirstOrDefault()?.Score;
                     var winners = bestScore.HasValue
                         ? eligiblePlayers.Where(p => p.Score == bestScore).ToList()
                         : new List<GamePlayer>();
@@ -861,7 +863,14 @@ else
 
         _hub.On<ScoreEntry>("ScoreHistoryEntry", entry =>
         {
-            _scoreHistory.Insert(0, entry);
+            if (_scoreHistory.Any(e => e.Id == entry.Id)) return;
+
+            _scoreHistory = _scoreHistory.Append(entry).OrderByDescending(e => e.Timestamp).ToList();
+
+            // Events can arrive in the wrong order, so the newest entry decides the score.
+            var player = _match?.Players.FirstOrDefault(p => p.Id == entry.PlayerId);
+            if (player is not null)
+                player.Score = _scoreHistory.First(e => e.PlayerId == entry.PlayerId).ScoreAfter;
             InvokeAsync(StateHasChanged);
         });
 
@@ -920,10 +929,16 @@ else
 
         _hub = new HubConnectionBuilder()
             .WithUrl(Nav.ToAbsoluteUri("/matchevents"))
-            .WithAutomaticReconnect()
+            .WithAutomaticReconnect(new KeepTryingRetryPolicy())
             .Build();
 
         RegisterHubHandlers();
+        var hub = _hub;
+        hub.Reconnected += async _ =>
+        {
+            await hub.SendAsync("JoinMatch", Id);
+            await InvokeAsync(RefreshMatch);
+        };
 
         await _hub.StartAsync();
         await _hub.SendAsync("JoinMatch", Id);
@@ -982,6 +997,22 @@ else
         {
             _isLoading = false;
             StateHasChanged();
+        }
+    }
+
+    private async Task RefreshMatch()
+    {
+        try
+        {
+            var match = await Http.GetFromJsonAsync<GameMatch>($"/api/match/{Id}");
+            var history = await Http.GetFromJsonAsync<List<ScoreEntry>>($"/api/match/{Id}/history");
+            _match = match;
+            _scoreHistory = history ?? new();
+            StateHasChanged();
+        }
+        catch (HttpRequestException)
+        {
+            ShowError("Could not update the match. Reload the page.");
         }
     }
 

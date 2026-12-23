@@ -1,3 +1,5 @@
+using System.Net;
+
 namespace Frontend.Services;
 
 public class LoadingHandler : DelegatingHandler
@@ -16,6 +18,14 @@ public class LoadingHandler : DelegatingHandler
         try
         {
             return await base.SendAsync(request, cancellationToken);
+        }
+        catch (HttpRequestException)
+        {
+            return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+            {
+                RequestMessage = request,
+                Content = new StringContent("Could not reach the server. Check your connection and try again.")
+            };
         }
         finally
         {
