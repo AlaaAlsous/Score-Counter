@@ -142,6 +142,7 @@ Projektet är uppdelat i tre huvuddelar:
 - Entity Framework Core
 - MatchStore
 - SQLite (development)
+- PostgreSQL (production / Docker)
 - SQL Server (production / Azure)
 
 ### Frontend
@@ -213,9 +214,33 @@ dotnet run
 
 - Lokal databas (development):
   `Data Source=scorecounter.db`
-- Produktion:
+- Produktion med PostgreSQL:
+  - Används när miljövariabeln `DATABASE_URL` finns
+  - Format: `postgres://user:lösenord@host:5432/databas` (även `?sslmode=require` fungerar)
+  - Specialtecken i lösenordet måste URL-kodas, t.ex. `@` som `%40`
+- Produktion med Azure (när `DATABASE_URL` saknas):
   - Azure SQL Server
   - Azure Key Vault (hemlighet: `SqlScoreCounterConnectionString`)
+
+## Köra med Docker och PostgreSQL
+
+Docker-imagen innehåller både Backend och Frontend. Appen lyssnar på port 8080, och tabellerna skapas automatiskt i en tom databas vid första starten.
+
+```bash
+docker network create scorecounter
+docker run -d --name scorecounter-db --network scorecounter -e POSTGRES_PASSWORD=byt-mig -e POSTGRES_DB=scorecounter -v scorecounter-data:/var/lib/postgresql/data postgres:17-alpine
+
+docker build -t scorecounter .
+docker run -d --name scorecounter --network scorecounter -p 8080:8080 -e DATABASE_URL=postgres://postgres:byt-mig@scorecounter-db:5432/scorecounter scorecounter
+```
+
+Öppna sedan http://localhost:8080.
+
+### Coolify
+
+1. Skapa en PostgreSQL-databas och kopiera dess interna adress (Postgres URL, internal).
+2. Skapa appen från repot med build pack **Dockerfile** och port **8080**.
+3. Lägg till miljövariabeln `DATABASE_URL` med den interna adressen.
 
 ## Publicering till Azure Portal
 
@@ -256,7 +281,8 @@ Skriptet bygger både Frontend och Backend, publicerar och deployar via ZIP.
 - Blazor WebAssembly
 - SignalR
 - Entity Framework Core
-- SQLite / SQL Server
+- SQLite / PostgreSQL / SQL Server
+- Docker
 - Azure
 - QRCoder
 
