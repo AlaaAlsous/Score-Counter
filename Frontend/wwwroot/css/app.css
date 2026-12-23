@@ -841,6 +841,17 @@ table tbody tr:last-child td {
   }
 }
 
+@media (display-mode: standalone) {
+  body {
+    padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+      env(safe-area-inset-left);
+  }
+
+  .sidebar {
+    padding-top: env(safe-area-inset-top);
+  }
+}
+
 .card-inline-img {
   height: 1em;
   width: 1em;
