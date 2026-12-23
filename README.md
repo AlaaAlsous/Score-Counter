@@ -111,6 +111,7 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
 
 - Dark / Light mode
 - Responsiv design (mobil, tablet, desktop)
+- Kan installeras som app på mobil och dator
 - Global loading spinner vid alla HTTP-anrop
 - Statusmeddelanden i färgad bar
 - Score-knappar med anpassat mörkt tema
