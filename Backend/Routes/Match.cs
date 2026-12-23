@@ -185,6 +185,17 @@ public static class MatchEndpoints
             return Results.Ok(history);
         });
 
+        app.MapPost("/api/match/{id}/history/{entryId:guid}/undo", async (string id, Guid entryId, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        {
+            if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");
+            if (match!.IsFinished) return Results.BadRequest("Match is finished and cannot be modified.");
+            if (!store.UndoScore(id, entryId, out var updated))
+                return Results.Conflict("The score has already been changed or undone.");
+
+            await hub.Clients.Group(id).SendAsync("ScoreUndone", entryId, updated!.Id, updated.Score);
+            return Results.Ok(updated);
+        });
+
         app.MapPut("/api/match/{id}/player/{playerId}/team", async (string id, string playerId, int team, MatchStore store, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");

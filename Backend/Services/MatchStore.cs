@@ -217,22 +217,50 @@ public class MatchStore
 
     public bool UpdatePlayerScore(string matchId, Guid playerId, int? newScore, int? amount, string? operation, out GamePlayer? updated, out ScoreEntry? entry)
     {
-        (updated, entry) = _db.Database.CreateExecutionStrategy().Execute(() =>
+        (updated, entry) = WithLockedPlayer(matchId, playerId, player => ChangeScore(player, newScore, amount, operation));
+        return updated != null;
+    }
+
+    public bool UndoScore(string matchId, Guid entryId, out GamePlayer? updated)
+    {
+        updated = null;
+        var playerId = _db.ScoreEntries
+            .Where(e => e.Id == entryId && e.GameMatchId == matchId)
+            .Select(e => (Guid?)e.PlayerId)
+            .FirstOrDefault();
+        if (playerId is null) return false;
+
+        updated = WithLockedPlayer(matchId, playerId.Value, player =>
+        {
+            var latest = _db.ScoreEntries
+                .Where(e => e.GameMatchId == matchId && e.PlayerId == playerId)
+                .OrderByDescending(e => e.Timestamp)
+                .FirstOrDefault();
+            if (player is null || latest?.Id != entryId) return null;
+
+            player.Score = latest.ScoreBefore;
+            _db.ScoreEntries.Remove(latest);
+            return player;
+        });
+        return updated != null;
+    }
+
+    // Locks the row, so that simultaneous changes are added up instead of overwriting each other.
+    private T WithLockedPlayer<T>(string matchId, Guid playerId, Func<GamePlayer?, T> change)
+    {
+        return _db.Database.CreateExecutionStrategy().Execute(() =>
         {
             _db.ChangeTracker.Clear();
             using var transaction = _db.Database.BeginTransaction();
 
-            // Locks the row, so that simultaneous changes are added up instead of overwriting each other.
             var players = _db.Players.Where(p => p.Id == playerId && p.GameMatchId == matchId);
             players.ExecuteUpdate(s => s.SetProperty(p => p.Score, p => p.Score));
 
-            var result = ChangeScore(players.FirstOrDefault(), newScore, amount, operation);
+            var result = change(players.FirstOrDefault());
             _db.SaveChanges();
             transaction.Commit();
             return result;
         });
-
-        return updated != null;
     }
 
     private (GamePlayer? Player, ScoreEntry? Entry) ChangeScore(GamePlayer? player, int? newScore, int? amount, string? operation)
