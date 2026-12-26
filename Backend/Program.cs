@@ -77,7 +77,7 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
-// Browsers and Cloudflare must ask for changes, or they keep showing old files after a deploy.
+// Browsers and proxies must ask for changes, or they keep showing old files after a deploy.
 var staticFiles = new StaticFileOptions
 {
     OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache"

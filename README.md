@@ -7,6 +7,8 @@
 ![SignalR](https://img.shields.io/badge/SignalR-512BD4?logo=dotnet&logoColor=white)
 ![Entity Framework Core](https://img.shields.io/badge/EF%20Core-68217A?logo=dotnet&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
 ![Azure App Service](https://img.shields.io/badge/Azure%20App%20Service-0078D4?logo=microsoftazure&logoColor=white)
 ![Azure SQL Database](https://img.shields.io/badge/Azure%20SQL%20Database-CC2927?logo=microsoftsqlserver&logoColor=white)
 ![Azure Key Vault](https://img.shields.io/badge/Azure%20Key%20Vault-0078D4?logo=microsoftazure&logoColor=white)
@@ -249,12 +251,6 @@ docker run -d --name scorecounter --network scorecounter -p 8080:8080 -e DATABAS
 ```
 
 Öppna sedan http://localhost:8080.
-
-### Coolify
-
-1. Skapa en PostgreSQL-databas och kopiera dess interna adress (Postgres URL, internal).
-2. Skapa appen från repot med build pack **Dockerfile** och port **8080**.
-3. Lägg till miljövariabeln `DATABASE_URL` med den interna adressen.
 
 ## Publicering till Azure Portal
 
