@@ -13,6 +13,15 @@ public static class MatchResults
 
     public static List<TeamScore> WinningTeams(GameMatch match)
     {
+        if (match.MaxScore == CardGames.FortyOne)
+        {
+            var leaders = WinningPlayers(match).DistinctBy(TeamNumber).ToList();
+            if (leaders.Count == 0) return [];
+            int Total(GamePlayer leader) => match.Players.Where(p => TeamNumber(p) == TeamNumber(leader)).Sum(p => p.Score);
+            var highest = leaders.Max(Total);
+            return leaders.Where(p => Total(p) == highest).Select(p => new TeamScore(TeamNumber(p), p.Score)).OrderBy(t => t.Team).ToList();
+        }
+
         var teams = match.Players
             .GroupBy(TeamNumber)
             .Select(g => new TeamScore(g.Key, g.Sum(p => p.Score)))
@@ -79,7 +88,7 @@ public static class MatchResults
         if (IsLeekha(match))
             return TeamOutcome(match, LeekhaTeams(match).WinnerTeams);
 
-        if (match.TwoTeamMode && match.MaxScore != 41 && match.Players.Select(TeamNumber).Distinct().Count() > 1)
+        if (match.TwoTeamMode && match.Players.Select(TeamNumber).Distinct().Count() > 1)
             return TeamOutcome(match, WinningTeams(match).Select(t => t.Team).ToList());
 
         var winners = WinningPlayers(match);
@@ -88,7 +97,19 @@ public static class MatchResults
             : new MatchOutcome(WinnerText(winners.Select(p => p.Name).ToList()), winners.Select(p => p.Id).ToList(), winners.Count > 1);
     }
 
-    private const int LeekhaLimit = 101;
+    // A draw is not decided: another round is played.
+    public static bool IsDecided(GameMatch match)
+    {
+        var isReached = match.MaxScore switch
+        {
+            CardGames.FortyOne => match.Players.Any(p => p.Score >= CardGames.FortyOne && CanWin(match, p)),
+            CardGames.Leekha => match.Players.Any(p => p.Score >= CardGames.Leekha),
+            _ => false
+        };
+        return isReached && Outcome(match) is { IsDecided: true, IsDraw: false };
+    }
+
+    private const int LeekhaLimit = CardGames.Leekha;
 
     private static bool IsLeekha(GameMatch match) => match.MaxScore == LeekhaLimit;
 
@@ -105,10 +126,10 @@ public static class MatchResults
     private static string WinnerText(List<string> names) =>
         $"{(names.Count > 1 ? "Draw" : "Winner")}: {string.Join(" & ", names)}";
 
-    // In 41 mode a team can only win when none of its players is below zero.
+    // In 41 mode a team can only win when all of its players are above zero.
     public static bool CanWin(GameMatch match, GamePlayer player) =>
-        !match.TwoTeamMode || match.MaxScore != 41 ||
-        match.Players.Where(p => TeamNumber(p) == TeamNumber(player)).All(p => p.Score >= 0);
+        !match.TwoTeamMode || match.MaxScore != CardGames.FortyOne ||
+        match.Players.Where(p => TeamNumber(p) == TeamNumber(player)).All(p => p.Score > 0);
 
     public static int TeamNumber(GamePlayer player) => Math.Max(1, player.Team);
 

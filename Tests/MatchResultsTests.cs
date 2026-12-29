@@ -41,6 +41,23 @@ public class MatchResultsTests
         Assert.Equal([1, 2], MatchResults.WinningTeams(match).Select(t => t.Team));
     }
 
+    [Theory]
+    [InlineData(41, 1, 20, 5, true, "Winner: Team 1")]
+    [InlineData(41, 0, 20, 5, false, "Winner: Team 2")]
+    [InlineData(40, 1, 20, 5, false, "Winner: Team 1")]
+    [InlineData(41, 5, 41, 4, true, "Winner: Team 1")]
+    [InlineData(41, 5, 41, 5, false, "Draw: Team 1 & Team 2")]
+    public void Outcome_In41Mode_NeedsAPartnerAboveZero(int anna, int cia, int bo, int dan, bool isDecided, string text)
+    {
+        var match = Match(true, ("Anna", anna, 1), ("Bo", bo, 2), ("Cia", cia, 1), ("Dan", dan, 2));
+        match.MaxScore = 41;
+        match.TwoTeamMode = true;
+
+        Assert.Equal(isDecided, MatchResults.IsDecided(match));
+        Assert.Equal(text, MatchResults.Outcome(match).Text);
+        Assert.Equal(MatchResults.Outcome(match).ResultFor(match.Players[0].Id), MatchResults.Outcome(match).ResultFor(match.Players[2].Id));
+    }
+
     [Fact]
     public void WinningPlayers_In41Mode_SkipsTeamsWithANegativePlayer()
     {

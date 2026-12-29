@@ -63,6 +63,18 @@ public class MatchOwnerTests : IDisposable
         Assert.True((await Send(anna, method, url)).IsSuccessStatusCode);
     }
 
+    [Theory]
+    [InlineData("rounds")]
+    [InlineData("rounds/1/undo")]
+    public async Task ProtectedMatch_TakesRoundsOnlyFromItsOwner(string address)
+    {
+        var id = (await Create(await Register("anna"))).Id;
+
+        var response = await _app.CreateClient().PostAsJsonAsync($"/api/match/{id}/{address}", new RoundRequestDto());
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     [Fact]
     public async Task ProtectedMatch_TellsWhoCanChangeIt()
     {

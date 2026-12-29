@@ -91,7 +91,10 @@ public static class MatchEndpoints
                 PlayerNames = match.OriginalPlayerNames.ToList()
             };
             var newMatch = store.CreateMatch(resetRequest, store.GetOwnerId(id));
-            links.Copy(id, match.Players.Join(newMatch.Players, p => p.Name, p => p.Name, (from, to) => (from.Id, to.Id)).ToList(), newMatch.Id);
+            var samePlayers = match.Players.Join(newMatch.Players, p => p.Name, p => p.Name, (from, to) => (From: from, To: to)).ToList();
+            links.Copy(id, samePlayers.Select(p => (p.From.Id, p.To.Id)).ToList(), newMatch.Id);
+            foreach (var (from, to) in samePlayers)
+                store.UpdatePlayerTeam(newMatch.Id, to.Id, from.Team, out _, out _);
             var url = $"/match/{newMatch.Id}";
             await hub.Clients.Group(id).SendAsync("MatchReset", url);
             return Results.Created(url, new MatchResponseDto { Id = newMatch.Id, Url = url });
@@ -227,6 +230,30 @@ public static class MatchEndpoints
 
             await hub.Clients.Group(id).SendAsync("ScoreUndone", entryId, updated!.Id, updated.Score);
             return Results.Ok(updated);
+        });
+
+        app.MapGet("/api/match/{id}/rounds", (string id, MatchStore store) => Results.Ok(store.GetRounds(id)));
+
+        changes.MapPost("/api/match/{id}/rounds", async (string id, RoundRequestDto request, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        {
+            if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");
+            if (match!.IsFinished) return Results.BadRequest("Match is finished and cannot be modified.");
+            if (CardGames.Check(match, request.Players ?? []) is { } error) return Results.BadRequest(error);
+            if (MatchResults.IsDecided(match)) return Results.BadRequest("The match is already decided. End it, or undo the last round.");
+            if (!store.AddRound(id, request)) return Results.Conflict("Someone else has already changed the rounds. Check the scores and try again.");
+
+            await hub.Clients.Group(id).SendAsync("RoundsChanged");
+            return Results.Ok();
+        });
+
+        changes.MapPost("/api/match/{id}/rounds/{number:int}/undo", async (string id, int number, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        {
+            if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");
+            if (match!.IsFinished) return Results.BadRequest("Match is finished and cannot be modified.");
+            if (!store.UndoRound(id, number)) return Results.Conflict("The round is already undone, or a score was changed after it. Undo that change first.");
+
+            await hub.Clients.Group(id).SendAsync("RoundsChanged");
+            return Results.Ok();
         });
 
         changes.MapPut("/api/match/{id}/player/{playerId}/team", async (string id, string playerId, int team, MatchStore store, IHubContext<MatchEventHub> hub) =>

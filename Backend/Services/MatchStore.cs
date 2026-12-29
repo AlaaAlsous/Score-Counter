@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Shared;
 using Backend.Database;
@@ -210,12 +211,79 @@ public class MatchStore
                 .OrderByDescending(e => e.Timestamp)
                 .FirstOrDefault();
             if (player is null || latest?.Id != entryId) return null;
+            if (GetRounds(matchId).Any(r => r.Scores.Any(s => s.EntryId == entryId))) return null;
 
             player.Score = latest.ScoreBefore;
             _db.ScoreEntries.Remove(latest);
             return player;
         });
         return updated != null;
+    }
+
+    public List<RoundDto> GetRounds(string matchId) =>
+        _db.MatchRounds.AsNoTracking().Where(r => r.GameMatchId == matchId).OrderBy(r => r.Number).ToList()
+            .Select(r => new RoundDto { Number = r.Number, Scores = JsonSerializer.Deserialize<List<RoundScoreDto>>(r.Scores)! })
+            .ToList();
+
+    public bool AddRound(string matchId, RoundRequestDto request) =>
+        WithLockedMatchAndPlayers(matchId, match =>
+        {
+            if (match is null || match.IsFinished || request.Number != _db.MatchRounds.Count(r => r.GameMatchId == matchId) + 1) return false;
+            if (CardGames.Check(match, request.Players) is not null) return false;
+
+            var scores = new List<RoundScoreDto>();
+            foreach (var played in request.Players)
+            {
+                var points = CardGames.Points(match, played);
+                var (_, entry) = ChangeScore(match.Players.First(p => p.Id == played.PlayerId), null, points, "increase");
+                scores.Add(new RoundScoreDto
+                {
+                    PlayerId = played.PlayerId,
+                    Bid = played.Bid,
+                    Made = played.Made,
+                    Hearts = played.Hearts,
+                    HasQueen = played.HasQueen,
+                    HasTen = played.HasTen,
+                    Points = points,
+                    EntryId = entry?.Id
+                });
+            }
+            _db.MatchRounds.Add(new MatchRound { GameMatchId = matchId, Number = request.Number, Scores = JsonSerializer.Serialize(scores) });
+            return true;
+        });
+
+    // Only the last round, and only when no score was changed by hand after it.
+    public bool UndoRound(string matchId, int number) =>
+        WithLockedMatchAndPlayers(matchId, match =>
+        {
+            var round = GetRounds(matchId).LastOrDefault();
+            if (match is null || match.IsFinished || round?.Number != number) return false;
+
+            var entryIds = round.Scores.Select(s => s.EntryId).OfType<Guid>().ToList();
+            var entries = _db.ScoreEntries.Where(e => entryIds.Contains(e.Id)).ToList();
+            foreach (var entry in entries)
+            {
+                var player = match.Players.FirstOrDefault(p => p.Id == entry.PlayerId);
+                if (player is null || _db.ScoreEntries.Any(e => e.PlayerId == entry.PlayerId && e.GameMatchId == matchId && e.Timestamp > entry.Timestamp)) return false;
+            }
+
+            foreach (var entry in entries)
+                match.Players.First(p => p.Id == entry.PlayerId).Score = entry.ScoreBefore;
+            _db.ScoreEntries.RemoveRange(entries);
+            _db.MatchRounds.Remove(_db.MatchRounds.First(r => r.GameMatchId == matchId && r.Number == number));
+            return true;
+        });
+
+    private T WithLockedMatchAndPlayers<T>(string matchId, Func<GameMatch?, T> change)
+    {
+        var matches = _db.Matches.Where(m => m.Id == matchId);
+        return WithLock(
+            () =>
+            {
+                matches.ExecuteUpdate(s => s.SetProperty(m => m.IsFinished, m => m.IsFinished));
+                _db.Players.Where(p => p.GameMatchId == matchId).ExecuteUpdate(s => s.SetProperty(p => p.Score, p => p.Score));
+            },
+            () => change(matches.Include(m => m.Players).FirstOrDefault()));
     }
 
     private T WithLockedPlayer<T>(string matchId, Guid playerId, Func<GamePlayer?, T> change)

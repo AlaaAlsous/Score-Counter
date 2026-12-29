@@ -17,6 +17,7 @@ public class AppDbContext : IdentityUserContext<AppUser>, IDataProtectionKeyCont
     public DbSet<ScoreEntry> ScoreEntries { get; set; }
     public DbSet<PlayerLink> PlayerLinks { get; set; }
     public DbSet<MatchOwner> MatchOwners { get; set; }
+    public DbSet<MatchRound> MatchRounds { get; set; }
     public DbSet<AppSettings> AppSettings { get; set; }
     public DbSet<Invite> Invites { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
@@ -50,6 +51,13 @@ public class AppDbContext : IdentityUserContext<AppUser>, IDataProtectionKeyCont
             owner.HasKey(o => o.GameMatchId);
             owner.HasOne<GameMatch>().WithOne().HasForeignKey<MatchOwner>(o => o.GameMatchId).OnDelete(DeleteBehavior.Cascade);
             owner.HasOne<AppUser>().WithMany().HasForeignKey(o => o.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MatchRound>(round =>
+        {
+            round.HasKey(r => new { r.GameMatchId, r.Number });
+            round.Property(r => r.Number).ValueGeneratedNever();
+            round.HasOne<GameMatch>().WithMany().HasForeignKey(r => r.GameMatchId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<GameMatch>(match =>

@@ -28,6 +28,7 @@ public class DatabaseSetupTests : IDisposable
             db.Database.ExecuteSqlRaw("""
                 DROP TABLE PlayerLinks;
                 DROP TABLE MatchOwners;
+                DROP TABLE MatchRounds;
                 DROP TABLE AspNetUserClaims;
                 DROP TABLE AspNetUserLogins;
                 DROP TABLE AspNetUserTokens;
