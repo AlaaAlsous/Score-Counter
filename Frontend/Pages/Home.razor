@@ -1,62 +1,63 @@
 @page "/about"
 @inject NavigationManager NavManager
 
-    <PageTitle>Home</PageTitle>
+    <PageTitle>About</PageTitle>
 
 <div class="home-hero">
     <h1>Score Counter</h1>
-    <p>Keep track of scores — simple, fast, and stylish. Perfect for games, competitions, and after work.</p>
+    <p>Keep score together, live on every phone. Made for card games, board games and competitions.</p>
+    <a class="btn btn-primary" href="/"><Icon Name="plus" />New match</a>
 </div>
 
 <div class="home-features">
-    <div class="feature-card">
-        <div class="icon">🎯</div>
-        <h3>Create Match</h3>
-        <p>Create a match in seconds. Choose players, starting score, target score (Max Score), and rules — highest or lowest wins.</p>
+    <div class="feature">
+        <Icon Name="target" />
+        <h2>Create a match</h2>
+        <p>Create a match in seconds. Choose players, starting score, target score and whether the highest or lowest score wins.</p>
     </div>
-    <div class="feature-card">
-        <div class="icon">👥</div>
-        <h3>Invite Players</h3>
-        <p>Share the match link or scan the QR code. Everyone sees the scores and history in real time via SignalR.</p>
+    <div class="feature">
+        <Icon Name="users" />
+        <h2>Invite players</h2>
+        <p>Share the match link or scan the QR code. Everyone sees the scores and history in real time.</p>
     </div>
-    <div class="feature-card">
-        <div class="icon">📊</div>
-        <h3>Real-Time Scoring</h3>
+    <div class="feature">
+        <Icon Name="chart-column" />
+        <h2>Live scores</h2>
         <p>Update scores with one click (-1, -5, +1, +5) or enter any custom amount. Changes sync instantly to all devices.</p>
     </div>
-    <div class="feature-card">
-        <div class="icon">📋</div>
-        <h3>Score History</h3>
+    <div class="feature">
+        <Icon Name="history" />
+        <h2>Score history</h2>
         <p>Every score change is tracked with timestamp. View history grouped by player — who scored what and when.</p>
     </div>
-    <div class="feature-card">
-        <div class="icon">🏆</div>
-        <h3>Results & Draw</h3>
+    <div class="feature">
+        <Icon Name="trophy" />
+        <h2>Results</h2>
         <p>End the match to see final standings. If two players have the same top score, it's a draw — shown clearly with both names.</p>
     </div>
-    <div class="feature-card">
-        <div class="icon">🔄</div>
-        <h3>Clone & Reset</h3>
+    <div class="feature">
+        <Icon Name="copy" />
+        <h2>Clone and reset</h2>
         <p>Clone a match to keep current scores. Reset to start fresh with the same players and settings.</p>
     </div>
-    <div class="feature-card">
-        <div class="icon">📱</div>
-        <h3>QR Code Sharing</h3>
+    <div class="feature">
+        <Icon Name="qr-code" />
+        <h2>QR code</h2>
         <p>Generate a QR code for any match. Others scan it with their phone to join instantly — no typing needed.</p>
     </div>
-    <div class="feature-card">
-        <div class="icon">🌙</div>
-        <h3>Dark Mode</h3>
-        <p>Toggle between light and dark theme. Works on mobile, tablet, and desktop with responsive design.</p>
+    <div class="feature">
+        <Icon Name="moon" />
+        <h2>Dark mode</h2>
+        <p>Toggle between light and dark theme. Works on phones, tablets and computers.</p>
     </div>
-    <div class="feature-card">
-        <div class="icon">🎲</div>
-        <h3>41 Mode</h3>
+    <div class="feature">
+        <Icon Name="dices" />
+        <h2>41</h2>
         <p>A special mode for exactly 4 players. Pick a number — 2, 3, 4, 10, 12, 14 or 27 — and race to 41.</p>
     </div>
-    <div class="feature-card">
-        <div class="icon">🃏</div>
-        <h3>Leekha Mode</h3>
+    <div class="feature">
+        <Icon Name="spade" />
+        <h2>Leekha</h2>
         <p>A card game for 4 players. ♠ Q = 13, ♦ = 10, ♥ = 1 — the first to reach 101 loses.</p>
     </div>
 </div>

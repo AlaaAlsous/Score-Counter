@@ -6,7 +6,7 @@
 {
     <div class="card recent-matches-card">
         <div class="card-header">
-            <h3>🕘 Recent Matches</h3>
+            <h2>Recent matches</h2>
         </div>
         <ul class="recent-matches">
             @foreach (var match in _matches)
@@ -19,7 +19,7 @@
                             <span class="recent-match-info">@TimeAgo(match.OpenedAt) · @match.Id</span>
                         </span>
                     </a>
-                    <button type="button" class="recent-match-remove" @onclick="() => Remove(match.Id)" title="Remove from list" aria-label="Remove @match.GameName from list">✕</button>
+                    <button type="button" class="recent-match-remove" @onclick="() => Remove(match.Id)" title="Remove from list" aria-label="Remove @match.GameName from list"><Icon Name="x" /></button>
                 </li>
             }
         </ul>

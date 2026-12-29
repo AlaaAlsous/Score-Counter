@@ -5,14 +5,14 @@
 
 <div class="card match-enter-card">
     <div class="card-header">
-        <h3>🎮 Go to Match</h3>
+        <h1>Go to match</h1>
     </div>
     <div class="card-body">
         <label for="matchId">Match ID</label>
         <input id="matchId" class="form-input" @bind="_matchId" @onkeyup="HandleKey"
-               placeholder="Enter match ID (e.g. AbC123)" />
+               placeholder="For example CrazyIslandKing" />
 
-        <button class="btn btn-primary" @onclick="GoToMatch">Go to Match</button>
+        <button class="btn btn-primary" @onclick="GoToMatch">Go to match</button>
 
         @if (_showError)
         {

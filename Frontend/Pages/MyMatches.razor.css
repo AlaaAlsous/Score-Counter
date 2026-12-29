@@ -22,7 +22,7 @@
 }
 
 .my-match:hover {
-  background: var(--primary-light);
+  background: var(--subtle-bg);
 }
 
 .my-match:focus-visible {

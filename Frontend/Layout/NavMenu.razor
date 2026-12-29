@@ -4,56 +4,30 @@
 @inject Session Session
 
 <div class="top-row">
-    <a class="navbar-brand" href="">Score Counter</a>
-    <button title="Menu" class="navbar-toggler" @onclick="ToggleNavMenu">
-        ☰
+    <a class="navbar-brand" href=""><Icon Name="target" />Score Counter</a>
+    <button type="button" aria-label="Menu" aria-expanded="@(collapseNavMenu ? "false" : "true")" class="navbar-toggler" @onclick="ToggleNavMenu">
+        <Icon Name="@(collapseNavMenu ? "menu" : "x")" />
     </button>
 </div>
 
-<div class="@NavMenuCssClass" @onclick="ToggleNavMenu">
+<div class="nav-menu @NavMenuCssClass" @onclick="ToggleNavMenu">
     <nav>
-        <div class="nav-item">
-            <NavLink class="nav-link" href="/" Match="NavLinkMatch.All">
-                🏠 Home
-            </NavLink>
-        </div>
-        <div class="nav-item">
-            <NavLink class="nav-link" href="/match-enter">
-                🎮 Go to Match
-            </NavLink>
-        </div>
+        <NavLink class="nav-link" href="/" Match="NavLinkMatch.All"><Icon Name="plus" />New match</NavLink>
+        <NavLink class="nav-link" href="/match-enter"><Icon Name="dices" />Go to match</NavLink>
         @if (Session.Account is { } account)
         {
-            <div class="nav-item">
-                <NavLink class="nav-link" href="/my-matches">
-                    🏅 My Matches
-                </NavLink>
-            </div>
-            <div class="nav-item">
-                <NavLink class="nav-link" href="/account">
-                    👤 @account.UserName
-                </NavLink>
-            </div>
+            <NavLink class="nav-link" href="/my-matches"><Icon Name="trophy" />My matches</NavLink>
+            <NavLink class="nav-link" href="/account"><Icon Name="circle-user-round" /><span class="nav-text">@account.UserName</span></NavLink>
         }
         else
         {
-            <div class="nav-item">
-                <NavLink class="nav-link" href="/login">
-                    🔑 Log in
-                </NavLink>
-            </div>
+            <NavLink class="nav-link" href="/login"><Icon Name="log-in" />Log in</NavLink>
         }
-        <div class="nav-item">
-            <NavLink class="nav-link" href="/about">
-                ℹ️ About
-            </NavLink>
-        </div>
+        <NavLink class="nav-link" href="/about"><Icon Name="info" />About</NavLink>
     </nav>
-    <div class="theme-toggle-wrapper">
-        <button title="Toggle theme" class="theme-toggle" @onclick="ToggleTheme">
-            @(_isDark ? "☀️" : "🌙")
-        </button>
-    </div>
+    <button type="button" class="theme-toggle" @onclick="ToggleTheme">
+        <Icon Name="@(_isDark ? "sun" : "moon")" />@(_isDark ? "Light mode" : "Dark mode")
+    </button>
 </div>
 
 @code {

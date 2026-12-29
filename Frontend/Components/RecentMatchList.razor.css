@@ -1,6 +1,6 @@
 .recent-matches-card {
-  max-width: 520px;
-  margin: 2rem auto;
+  max-width: 600px;
+  margin: 1.25rem auto 0;
 }
 
 .recent-matches {
@@ -17,7 +17,7 @@
 }
 
 .recent-matches li:hover {
-  background: var(--primary-light);
+  background: var(--subtle-bg);
 }
 
 .recent-match-link {
@@ -40,8 +40,8 @@
   width: 2.5rem;
   height: 2.5rem;
   border-radius: var(--radius);
-  background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
-  color: #ffffff;
+  background: var(--primary-light);
+  color: var(--primary);
   font-weight: 700;
 }
 

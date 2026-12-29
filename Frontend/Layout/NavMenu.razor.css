@@ -1,9 +1,0 @@
-.nav-collapsed {
-  display: none;
-}
-
-@media (min-width: 641px) {
-  .nav-collapsed {
-    display: block;
-  }
-}

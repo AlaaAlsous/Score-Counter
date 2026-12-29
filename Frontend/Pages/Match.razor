@@ -16,9 +16,9 @@
 
 @if (_isLoading)
 {
-    <div class="loading-spinner-container">
+    <div class="match-loading">
         <div class="loading-spinner"></div>
-        <p>Loading match info...</p>
+        <p>Loading match...</p>
     </div>
 }
 else if (_match is null)
@@ -28,394 +28,303 @@ else if (_match is null)
 else
 {
     <div class="match-page">
-        <div class="match-header">
-            <h2>@_match.GameName</h2>
-            @if (_match.IsFinished)
-            {
-                <span class="badge badge-finished">Finished</span>
-            }
-            else if (_match.PlayersLocked)
-            {
-                <span class="badge badge-locked">Players Locked</span>
-            }
-        </div>
-
-        <div class="card" style="margin-bottom: 1.25rem;">
-            <div class="card-body">
-                <div class="match-info-content">
-                    <div class="match-info-item">
-                        <strong>Match ID:</strong>
-                        <span class="match-id">@_match.Id</span>
-                        <button type="button" class="copy-link-btn" @onclick="CopyMatchLink">Copy Link</button>
-                        <button type="button" class="copy-link-btn" @onclick="ShowQrCode" style="margin-left: 0.3rem;">QR Code</button>
-                    </div>
-                    <div class="match-info-item">
-                        <strong>Rules:</strong>
-                        @(IsLeekhaMode
-                            ? "Leekha - first player or team to reach 101 loses"
-                            : (_match.HighScoreWins ? "Highest score wins" : "Lowest score wins"))
-                    </div>
-                    <div class="match-info-item">
-                        <strong>Starting Score:</strong> @_match.StartScore
-                    </div>
-                    @if (_match.MaxScore.HasValue)
+        <header class="match-header">
+            <div class="match-heading">
+                <div class="match-title">
+                    <h1>@_match.GameName</h1>
+                    @if (_match.IsFinished)
                     {
-                        <div class="match-info-item">
-                            <strong>@(IsLeekhaMode ? "Lose threshold" : "Target Score"):</strong> @_match.MaxScore.Value
-                        </div>
+                        <span class="tag">Finished</span>
                     }
-                    <div class="match-info-item">
-                        <strong>Created:</strong> @_match.CreatedAt.ToLocalTime().ToString("g")
-                    </div>
+                    else if (_match.PlayersLocked)
+                    {
+                        <span class="tag">Players locked</span>
+                    }
                 </div>
+                <p class="match-meta">
+                    <span>@(IsLeekhaMode ? "101 points loses" : _match.HighScoreWins ? "Highest score wins" : "Lowest score wins")</span>
+                    <span>Starts at @_match.StartScore</span>
+                    @if (_match.MaxScore is { } maxScore && !IsLeekhaMode)
+                    {
+                        <span>Target @maxScore</span>
+                    }
+                    <span>@_match.CreatedAt.ToLocalTime().ToString("d MMM yyyy HH:mm")</span>
+                </p>
             </div>
-        </div>
-
-        <div class="status-bar" style="background: @StatusBarBg; color: @StatusBarColor;">
-            @(string.IsNullOrWhiteSpace(_statusMessage) ? "" : _statusMessage)
-        </div>
+            <div class="match-share">
+                <span class="match-id" title="Match ID">@_match.Id</span>
+                <button type="button" class="btn btn-outline btn-sm" @onclick="CopyMatchLink"><Icon Name="link" />Copy link</button>
+                <button type="button" class="btn btn-outline btn-sm" @onclick="ShowQrCode"><Icon Name="qr-code" />QR code</button>
+            </div>
+        </header>
 
         @if (IsLeekhaMode)
         {
-            <div class="alert alert-info leekha-rules">
-                 <strong>Leekha:</strong> 4 players. Each player scores individually.
-                 <br />
-                 <img src="images/cards/spade-q.svg" alt="Spader dam" class="card-inline-img card-inline-spade" /> = 13, <img src="images/cards/diamond.svg" alt="Ruter" class="card-inline-img card-inline-diamond" /> = 10, <img src="images/cards/heart.svg" alt="Hjärter" class="card-inline-img card-inline-heart" /> = 1. 
-                 <br />
-                 A player who reaches <strong>101</strong> loses (their team, when teams are enabled).
+            <div class="alert alert-info mode-rules">
+                <img src="images/cards/spade-q.svg" alt="Queen of spades" class="card-inline-img card-inline-spade" /> 13,
+                <img src="images/cards/diamond.svg" alt="Diamond" class="card-inline-img card-inline-diamond" /> 10,
+                <img src="images/cards/heart.svg" alt="Heart" class="card-inline-img card-inline-heart" /> 1.
+                A player who reaches <strong>101</strong> loses. With teams, the whole team loses.
             </div>
         }
+        else if (Is41Mode && !_match.IsFinished)
+        {
+            <div class="alert alert-info mode-rules">Choose a number, then press + or −. Use the box for any other amount.</div>
+        }
 
-        <div class="card teams-mode-card">
-            <div class="card-body">
-                <label class="checkbox-label">
-                    <input type="checkbox"
+        <section>
+            <div class="section-row">
+                <h2>Players</h2>
+                <label class="teams-toggle">
+                    Teams
+                    <input type="checkbox" role="switch"
                            checked="@(TwoTeamMode)"
                            disabled="@_match.IsFinished"
                            @onchange="e => ToggleTwoTeamMode(e)" />
-                    Enable teams 🏅
                 </label>
+            </div>
 
-                @if (TwoTeamMode)
+            @if (TwoTeamMode)
+            {
+                <div class="teams-legend">
+                    @foreach (var team in TeamNumbers)
+                    {
+                        <div class="team-block team-color-@((team - 1) % 4)">
+                            <span class="team-name">Team @team</span>
+                            <span class="team-score">@TeamScore(team)</span>
+                            <span class="team-members">@string.Join(", ", TeamPlayers(team).Select(p => p.Name))</span>
+                        </div>
+                    }
+                </div>
+            }
+
+            <div class="card">
+                @if (_match.Players.Count == 0)
                 {
-                    <div class="teams-legend">
-                        @foreach (var team in TeamNumbers)
-                        {
-                            var teamMembers = TeamPlayers(team).ToList();
-                            <div class="team-block team-block-@((team - 1) % 4)">
-                                <div class="team-name">
-                                    Team @team
-                                    <span class="team-count">(@teamMembers.Count)</span>
-                                    <span class="team-score">Total: <strong>@TeamScore(team)</strong></span>
-                                </div>
-                                <div class="team-members">
-                                    @foreach (var tm in teamMembers)
-                                    {
-                                        <span class="team-member">@tm.Name</span>
-                                    }
-                                </div>
-                            </div>
-                        }
+                    <div class="empty-state">
+                        <Icon Name="users" />
+                        <p>No players yet.</p>
                     </div>
                 }
-            </div>
-        </div>
-
-        <div class="section-title">Players</div>
-
-        @if (_match.Players.Count == 0)
-        {
-            <div class="card" style="margin-bottom: 1.5rem;">
-                <div class="empty-state">
-                    <div class="icon">👥</div>
-                    <p>No players yet.</p>
-                </div>
-            </div>
-        }
-        else
-        {
-            <div class="card table-card">
-                <table>
-                    <thead>
-                        <tr>
-                            <th>Player</th>
-                            <th>Score</th>
-                            <th>Score Change</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody>
+                else
+                {
+                    <ul class="players">
                         @foreach (var player in Players)
                         {
-                            <tr @key="player.Id">
-                                <td>
-                                    <div class="player-name-cell">
-                                        <input value="@(_editingPlayerId == player.Id ? _editingName : player.Name)"
-                                               readonly="@_match.IsFinished"
-                                               class="player-name-input"
-                                               maxlength="@MatchLimits.PlayerNameLength"
-                                               @oninput="e => StartEditName(player, e.Value?.ToString() ?? string.Empty)"
-                                               @onchange="e => ConfirmEditName(player)" />
-                                        @if (TwoTeamMode)
+                            <li class="player-row" @key="player.Id">
+                                <div class="player-info">
+                                    <input value="@(_editingPlayerId == player.Id ? _editingName : player.Name)"
+                                           readonly="@_match.IsFinished"
+                                           class="player-name-input"
+                                           aria-label="Player name"
+                                           maxlength="@MatchLimits.PlayerNameLength"
+                                           @oninput="e => StartEditName(player, e.Value?.ToString() ?? string.Empty)"
+                                           @onchange="e => ConfirmEditName(player)" />
+                                    @if (TwoTeamMode)
+                                    {
+                                        if (!_match.IsFinished)
                                         {
-                                            if (!_match.IsFinished)
-                                            {
-                                                <select class="team-select team-select-@((TeamNumber(player) - 1) % 4)"
-                                                        value="@TeamNumber(player)"
-                                                        @onchange="e => ChangeTeam(player, e.Value?.ToString() ?? string.Empty)"
-                                                        title="Choose team">
-                                                    @foreach (var teamOption in TeamNumbers)
-                                                    {
-                                                        <option value="@teamOption">Team @teamOption</option>
-                                                    }
-                                                    <option value="@(TeamNumbers.Any() ? TeamNumbers.Max() + 1 : 1)">+ New team</option>
-                                                </select>
-                                            }
-                                            else
-                                            {
-                                                <span class="team-tag team-tag-@((TeamNumber(player) - 1) % 4)">Team @TeamNumber(player)</span>
-                                            }
+                                            <select class="team-select team-color-@((TeamNumber(player) - 1) % 4)"
+                                                    value="@TeamNumber(player)"
+                                                    @onchange="e => ChangeTeam(player, e.Value?.ToString() ?? string.Empty)"
+                                                    aria-label="Team for @player.Name">
+                                                @foreach (var teamOption in TeamNumbers)
+                                                {
+                                                    <option value="@teamOption">Team @teamOption</option>
+                                                }
+                                                <option value="@(TeamNumbers.Any() ? TeamNumbers.Max() + 1 : 1)">+ New team</option>
+                                            </select>
                                         }
-                                        @if (_links?.MyPlayerId == player.Id)
+                                        else
                                         {
-                                            <span class="you-tag">You</span>
-                                            <button type="button" class="claim-btn" disabled="@_isLinking" @onclick="Unclaim">Not me</button>
+                                            <span class="team-tag team-color-@((TeamNumber(player) - 1) % 4)">Team @TeamNumber(player)</span>
                                         }
-                                        else if (_links is { MyPlayerId: null } && !_links.LinkedPlayerIds.Contains(player.Id))
-                                        {
-                                            <button type="button" class="claim-btn" disabled="@_isLinking" @onclick="() => Claim(player)">That's me</button>
-                                        }
-                                        @if (HasWon41(player))
-                                        {
-                                            <span class="win-badge">🏆 You win!</span>
-                                        }
-                                    </div>
-                                </td>
-                                <td>
-                                    <span class="score-display">@player.Score</span>
+                                    }
+                                    @if (_links?.MyPlayerId == player.Id)
+                                    {
+                                        <span class="tag tag-you">You</span>
+                                        <button type="button" class="claim-btn" disabled="@_isLinking" @onclick="Unclaim">Not me</button>
+                                    }
+                                    else if (_links is { MyPlayerId: null } && !_links.LinkedPlayerIds.Contains(player.Id))
+                                    {
+                                        <button type="button" class="claim-btn" disabled="@_isLinking" @onclick="() => Claim(player)">That's me</button>
+                                    }
+                                    @if (HasWon41(player))
+                                    {
+                                        <span class="tag tag-win"><Icon Name="trophy" />You win!</span>
+                                    }
+                                </div>
+                                <div class="player-score">
+                                    <span class="score-display @(player.Score is > 9999 or < -999 ? "score-display-long" : "")">@player.Score</span>
                                     @if (IsLeekhaMode && player.Score >= 101)
                                     {
-                                        <span class="bust-badge">💥 Lost</span>
+                                        <span class="tag tag-lost">Lost</span>
                                     }
-                                </td>
-                                <td>
-                                    @if (!_match.IsFinished)
-                                    {
+                                </div>
+                                @if (!_match.IsFinished)
+                                {
+                                    <div class="player-controls">
                                         @if (Is41Mode)
                                         {
+                                            var selected = GetSelectedValue(player.Id);
                                             <div class="score-actions mode-41">
-                                                <div class="mode-41-selected-info">
-                                                    @if (GetSelectedValue(player.Id) != 0)
-                                                    {
-                                                        <span class="selected-value-display">Selected: <strong>@GetSelectedValue(player.Id)</strong></span>
-                                                    }
-                                                    else
-                                                    {
-                                                        <span class="selected-value-display placeholder">Choose a number</span>
-                                                    }
-                                                </div>
                                                 <div class="value-buttons">
                                                     @foreach (var val in _41Values)
                                                     {
-                                                        <button class="value-btn @(GetSelectedValue(player.Id) == val ? "selected" : "")"
-                                                                @onclick="() => SelectValue(player.Id, val)">
-                                                            @val
-                                                        </button>
+                                                        <button type="button" class="value-btn @(selected == val ? "selected" : "")"
+                                                                aria-pressed="@(selected == val ? "true" : "false")"
+                                                                @onclick="() => SelectValue(player.Id, val)">@val</button>
                                                     }
                                                 </div>
-                                                <div class="mode-41-actions">
-                                                    <button class="score-btn score-btn-minus" @onclick="() => Handle41Score(player, false)"
-                                                            disabled="@(GetSelectedValue(player.Id) == 0)">−</button>
-                                                    <button class="score-btn score-btn-plus" @onclick="() => Handle41Score(player, true)"
-                                                            disabled="@(GetSelectedValue(player.Id) == 0)">+</button>
+                                                <div class="mode-41-row">
+                                                    <div class="mode-41-actions">
+                                                        <button type="button" class="score-btn score-btn-minus" aria-label="Subtract the chosen number"
+                                                                disabled="@(selected == 0)" @onclick="() => Handle41Score(player, false)">−@(selected == 0 ? "" : selected)</button>
+                                                        <button type="button" class="score-btn score-btn-plus" aria-label="Add the chosen number"
+                                                                disabled="@(selected == 0)" @onclick="() => Handle41Score(player, true)">+@(selected == 0 ? "" : selected)</button>
+                                                    </div>
+                                                    @CustomScore(player)
                                                 </div>
-                                                <div class="mode-41-custom">
-                                                    <span class="custom-score-group">
-                                                        <input type="number"
-                                                               class="custom-score-input"
-                                                               value="@GetCustomAmount(player.Id)"
-                                                               @oninput="e => SetCustomAmount(player.Id, e.Value?.ToString())"
-                                                               placeholder="?"
-                                                               min="0" />
-                                                        <button class="score-btn score-btn-minus" @onclick="() => HandleCustomScore(player, false)">-</button>
-                                                        <button class="score-btn score-btn-plus" @onclick="() => HandleCustomScore(player, true)">+</button>
-                                                    </span>
-                                                </div>
-                                                <div class="smile-container">
-                                                    <span class="smile-emoji @(DisplayScore(player) < 0 ? "sad" : "")" style="font-size: @(GetSmileSize(DisplayScore(player)))rem;">@(DisplayScore(player) < 0 ? "😢" : "😊")</span>
-                                                </div>
-                                                <div class="progress-41">
-                                                    <div class="progress-41-bar @(DisplayScore(player) < 0 ? "negative" : "")" style="width: @(Math.Min(100, Math.Max(0, (double)Math.Abs(DisplayScore(player)) / 41 * 100)))%"></div>
-                                                    <span class="progress-41-text">@DisplayScore(player) / 41</span>
+                                                <div class="goal-41">
+                                                    <span class="smile" aria-hidden="true"><span style="font-size: @(GetSmileSize(player.Score))rem;">@(player.Score < 0 ? "😢" : "😊")</span></span>
+                                                    <div class="goal-41-track">
+                                                        <div class="goal-41-bar @(player.Score < 0 ? "negative" : "")" style="width: @(Math.Min(41, Math.Abs(player.Score)) * 100 / 41)%"></div>
+                                                    </div>
+                                                    <span class="goal-41-text">@player.Score / 41</span>
                                                 </div>
                                             </div>
                                         }
                                         else if (IsLeekhaMode)
                                         {
-                                            <div class="score-actions mode-leekha">
+                                            <div class="score-actions">
                                                 <div class="leekha-card-buttons">
-                                                    <button class="card-btn card-btn-spade" @onclick="() => ChangeScore(player, 13)" title="Spader dam — 13 poäng">
-                                                        <img src="images/cards/spade-q.svg" alt="Spader dam" class="card-btn-img" />
-                                                        <span>+13</span>
+                                                    <button type="button" class="card-btn card-btn-spade" @onclick="() => ChangeScore(player, 13)" title="Queen of spades, 13 points">
+                                                        <img src="images/cards/spade-q.svg" alt="Queen of spades" class="card-btn-img" />+13
                                                     </button>
-                                                    <button class="card-btn card-btn-diamond" @onclick="() => ChangeScore(player, 10)" title="Ruter — 10 poäng">
-                                                        <img src="images/cards/diamond.svg" alt="Ruter" class="card-btn-img" />
-                                                        <span>+10</span>
+                                                    <button type="button" class="card-btn card-btn-diamond" @onclick="() => ChangeScore(player, 10)" title="Diamond, 10 points">
+                                                        <img src="images/cards/diamond.svg" alt="Diamond" class="card-btn-img" />+10
                                                     </button>
-                                                    <button class="card-btn card-btn-heart" @onclick="() => ChangeScore(player, 1)" title="Hjärter — 1 poäng">
-                                                        <img src="images/cards/heart.svg" alt="Hjärter" class="card-btn-img" />
-                                                        <span>+1</span>
+                                                    <button type="button" class="card-btn card-btn-heart" @onclick="() => ChangeScore(player, 1)" title="Heart, 1 point">
+                                                        <img src="images/cards/heart.svg" alt="Heart" class="card-btn-img" />+1
                                                     </button>
                                                 </div>
-                                                <div class="mode-leekha-custom">
-                                                    <span class="custom-score-group">
-                                                        <input type="number"
-                                                               class="custom-score-input"
-                                                               value="@GetCustomAmount(player.Id)"
-                                                               @oninput="e => SetCustomAmount(player.Id, e.Value?.ToString())"
-                                                               placeholder="?"
-                                                               min="0" />
-                                                        <button class="score-btn score-btn-minus" @onclick="() => HandleCustomScore(player, false)">-</button>
-                                                        <button class="score-btn score-btn-plus" @onclick="() => HandleCustomScore(player, true)">+</button>
-                                                    </span>
-                                                </div>
+                                                @CustomScore(player)
                                             </div>
                                         }
                                         else
                                         {
                                             <div class="score-actions">
-                                                <button class="score-btn score-btn-minus" @onclick="() => ChangeScore(player, -1)">-1</button>
-                                                <button class="score-btn score-btn-minus" @onclick="() => ChangeScore(player, -5)">-5</button>
-                                                <button class="score-btn score-btn-plus" @onclick="() => ChangeScore(player, 1)">+1</button>
-                                                <button class="score-btn score-btn-plus" @onclick="() => ChangeScore(player, 5)">+5</button>
-                                                <span class="custom-score-group">
-                                                    <input type="number"
-                                                           class="custom-score-input"
-                                                           value="@GetCustomAmount(player.Id)"
-                                                           @oninput="e => SetCustomAmount(player.Id, e.Value?.ToString())"
-                                                           placeholder="?"
-                                                           min="0" />
-                                                    <button class="score-btn score-btn-minus" @onclick="() => HandleCustomScore(player, false)">-</button>
-                                                    <button class="score-btn score-btn-plus" @onclick="() => HandleCustomScore(player, true)">+</button>
-                                                </span>
+                                                <div class="quick-scores">
+                                                    <button type="button" class="score-btn score-btn-minus" @onclick="() => ChangeScore(player, -5)">−5</button>
+                                                    <button type="button" class="score-btn score-btn-minus" @onclick="() => ChangeScore(player, -1)">−1</button>
+                                                    <button type="button" class="score-btn score-btn-plus" @onclick="() => ChangeScore(player, 1)">+1</button>
+                                                    <button type="button" class="score-btn score-btn-plus" @onclick="() => ChangeScore(player, 5)">+5</button>
+                                                </div>
+                                                @CustomScore(player)
                                             </div>
                                         }
-                                    }
-                                </td>
-                                <td>
-                                    @if (!_match.PlayersLocked && !_match.IsFinished)
+                                    </div>
+                                    @if (!_match.PlayersLocked)
                                     {
-                                        <button type="button" class="remove-btn" @onclick="() => ShowRemoveConfirm(player)" title="Remove player">✕</button>
+                                        <div class="player-remove">
+                                            <button type="button" class="remove-btn" @onclick="() => ShowRemoveConfirm(player)" title="Remove player" aria-label="Remove @player.Name"><Icon Name="x" /></button>
+                                        </div>
                                     }
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        }
-
-        @if (_scoreHistory.Count > 0)
-        {
-            <div class="section-title">
-                Score History
-                @if (!_match.IsFinished)
-                {
-                    var last = _scoreHistory[0];
-                    <button type="button" class="btn btn-outline btn-sm undo-btn" disabled="@_isUndoing" @onclick="() => UndoScore(last)">
-                        ↩️ Undo @last.PlayerName @last.Delta.ToString("+0;-0")
-                    </button>
-                }
-            </div>
-            <div class="history-by-player">
-                @foreach (var group in HistoryByPlayer)
-                {
-                    <div class="card player-history-card">
-                        <div class="player-history-header">
-                            <span class="player-history-name">@group.Key</span>
-                            <span class="player-history-current">Current: @group.First().ScoreAfter</span>
-                        </div>
-                        <table class="player-history-table">
-                            <thead>
-                                <tr>
-                                    <th>Time</th>
-                                    <th>Change</th>
-                                    <th>Score</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                @foreach (var entry in group)
-                                {
-                                    <tr class="@(entry.Delta > 0 ? "history-plus" : "history-minus")">
-                                        <td class="history-time">@entry.Timestamp.ToLocalTime().ToString("HH:mm:ss")</td>
-                                        <td class="history-delta">@(entry.Delta > 0 ? "+" : "")@entry.Delta</td>
-                                        <td class="history-score">@entry.ScoreBefore → @entry.ScoreAfter</td>
-                                    </tr>
                                 }
-                            </tbody>
-                        </table>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                @if (!_match.PlayersLocked && !_match.IsFinished)
+                {
+                    <div class="add-player">
+                        <div class="add-player-row">
+                            <input class="form-input" aria-label="New player name" maxlength="@MatchLimits.PlayerNameLength" @bind="_newPlayerName" @onkeyup="HandleKey" placeholder="New player name" />
+                            <button type="button" class="btn btn-outline" @onclick="AddPlayer">Add player</button>
+                        </div>
+                        @if (_links is { MyPlayerId: null } && Session.Account is { } account)
+                        {
+                            <button type="button" class="btn btn-outline join-btn" disabled="@_isLinking" @onclick="Join"><span class="btn-text">Join as @account.UserName</span></button>
+                        }
                     </div>
                 }
             </div>
-        }
-
-        @if (!_match.PlayersLocked && !_match.IsFinished)
-        {
-            <div class="card add-player-card">
-                <div class="card-body">
-                    <div class="section-title" style="margin-bottom: 0.75rem;">Add Player</div>
-                    <div class="add-player-row">
-                        <input class="form-input" maxlength="@MatchLimits.PlayerNameLength" @bind="_newPlayerName" @onkeyup="HandleKey" placeholder="Player name" />
-                        <button type="button" class="btn btn-primary" @onclick="AddPlayer">Add</button>
-                    </div>
-                    @if (_links is { MyPlayerId: null } && Session.Account is { } account)
-                    {
-                        <button type="button" class="btn btn-outline join-btn" disabled="@_isLinking" @onclick="Join">Join as @account.UserName</button>
-                    }
-                </div>
-            </div>
-        }
-
-        @if (!Session.IsLoggedIn)
-        {
-            <p class="login-hint"><a href="/login@(ReturnUrl.Query($"/match/{Id}"))">Log in</a> to save this match in My Matches.</p>
-        }
+        </section>
 
         <div class="actions-row">
             @if (!_match.IsFinished)
             {
-                <button type="button" class="btn btn-danger" @onclick="ShowFinishConfirm">🏁 End Match</button>
+                <button type="button" class="btn btn-primary" @onclick="ShowFinishConfirm"><Icon Name="flag" />End match</button>
             }
             else
             {
-                <button type="button" class="btn btn-primary" @onclick="ShowResults">🏆 Show Results</button>
+                <button type="button" class="btn btn-primary" @onclick="ShowResults"><Icon Name="trophy" />Show results</button>
             }
 
-            <button type="button" class="btn btn-outline" @onclick="ResetMatch">🔄 Reset Match</button>
-            <button type="button" class="btn btn-outline" @onclick="CloneMatch">📋 Clone Match</button>
+            <button type="button" class="btn btn-outline" @onclick="ResetMatch"><Icon Name="rotate-ccw" />Reset match</button>
+            <button type="button" class="btn btn-outline" @onclick="CloneMatch"><Icon Name="copy" />Clone match</button>
         </div>
+
+        @if (!Session.IsLoggedIn)
+        {
+            <p class="login-hint"><a href="/login@(ReturnUrl.Query($"/match/{Id}"))">Log in</a> to save this match in My matches.</p>
+        }
+
+        @if (_scoreHistory.Count > 0)
+        {
+            <section>
+                <div class="section-row">
+                    <h2>Score history</h2>
+                    @if (!_match.IsFinished)
+                    {
+                        var last = _scoreHistory[0];
+                        <button type="button" class="btn btn-outline btn-sm undo-btn" disabled="@_isUndoing" @onclick="() => UndoScore(last)">
+                            <Icon Name="undo-2" /><span class="btn-text">Undo @last.PlayerName @last.Delta.ToString("+0;−0")</span>
+                        </button>
+                    }
+                </div>
+                <div class="history-by-player">
+                    @foreach (var group in HistoryByPlayer)
+                    {
+                        <div class="card">
+                            <div class="player-history-header">
+                                <span class="player-history-name">@group.Key</span>
+                                <span>@group.First().ScoreAfter</span>
+                            </div>
+                            <ul class="player-history">
+                                @foreach (var entry in group)
+                                {
+                                    <li>
+                                        <span>@entry.Timestamp.ToLocalTime().ToString("HH:mm:ss")</span>
+                                        <span class="@(entry.Delta > 0 ? "history-plus" : "history-minus")">@entry.Delta.ToString("+0;−0")</span>
+                                        <span>@entry.ScoreBefore → @entry.ScoreAfter</span>
+                                    </li>
+                                }
+                            </ul>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
     </div>
 }
 
-@if (_showErrorPopup)
-{
-    <div class="popup-backdrop">
-        <div class="popup-box">
-            <h4>Error</h4>
-            <p>@_errorMessage</p>
-            <button type="button" class="btn btn-primary" @onclick="CloseErrorPopup">OK</button>
-        </div>
-    </div>
-}
+<div class="toast-region" role="status">
+    @if (!string.IsNullOrWhiteSpace(_statusMessage))
+    {
+        <div class="toast">@_statusMessage</div>
+    }
+</div>
 
 @if (_showFinishConfirmPopup)
 {
     <div class="popup-backdrop">
-        <div class="popup-box">
-            <h4>End Match</h4>
-            <p>Are you sure you want to end the match? No changes can be made after the match is ended.</p>
+        <div class="popup-box" role="dialog" aria-modal="true" aria-labelledby="finish-title">
+            <h2 id="finish-title">End match?</h2>
+            <p>No changes can be made after the match has ended.</p>
             <div class="actions-row">
-                <button type="button" class="btn btn-danger" @onclick="FinishMatch">Yes, end</button>
+                <button type="button" class="btn btn-primary" @onclick="FinishMatch">Yes, end</button>
                 <button type="button" class="btn btn-outline" @onclick="CloseFinishConfirm">No, go back</button>
             </div>
         </div>
@@ -425,19 +334,17 @@ else
 @if (_showQrPopup)
 {
     <div class="popup-backdrop" @onclick="CloseQrPopup">
-        <div class="popup-box" style="max-width: 300px; text-align: center; padding: 1.5rem;" @onclick:stopPropagation="true">
-            <h4 style="margin-bottom: 0.4rem;">Share Match</h4>
-            <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 0.6rem;">Scan the QR code to join this match</p>
-            <div style="display: flex; justify-content: center; margin-bottom: 0.5rem; max-width: 200px; margin-left: auto; margin-right: auto;">
+        <div class="popup-box qr-popup" role="dialog" aria-modal="true" aria-labelledby="qr-title" @onclick:stopPropagation="true">
+            <h2 id="qr-title">Share match</h2>
+            <p>Scan the code to open this match.</p>
+            <div class="qr-code">
                 @if (!string.IsNullOrWhiteSpace(_qrCodeSvg))
                 {
                     @((MarkupString)_qrCodeSvg)
                 }
             </div>
-            <div style="margin-bottom: 0.5rem;">
-                <span class="match-id" style="font-size: 0.8rem;">@_match?.Id</span>
-            </div>
-            <button type="button" class="btn btn-outline btn-sm" @onclick="CloseQrPopup" style="margin-left: 0.5rem;">Close</button>
+            <span class="match-id">@_match?.Id</span>
+            <button type="button" class="btn btn-outline" @onclick="CloseQrPopup">Close</button>
         </div>
     </div>
 }
@@ -445,9 +352,9 @@ else
 @if (_showRemoveConfirmPopup && _playerToRemove is not null)
 {
     <div class="popup-backdrop">
-        <div class="popup-box">
-            <h4>Remove Player</h4>
-            <p>Are you sure you want to remove <strong>@_playerToRemove.Name</strong>? This will also delete all their score history.</p>
+        <div class="popup-box" role="dialog" aria-modal="true" aria-labelledby="remove-title">
+            <h2 id="remove-title">Remove player?</h2>
+            <p><strong>@_playerToRemove.Name</strong> and all their score history will be deleted.</p>
             <div class="actions-row">
                 <button type="button" class="btn btn-danger" @onclick="ConfirmRemovePlayer">Yes, remove</button>
                 <button type="button" class="btn btn-outline" @onclick="CloseRemoveConfirm">No, go back</button>
@@ -459,115 +366,81 @@ else
 @if (_showResultsPopup && _match is not null)
 {
     <div class="popup-backdrop">
-        <div class="popup-box results-popup">
-            <h3>🏆 Final Results</h3>
-
-            <p><strong>Match:</strong> @_match.GameName</p>
+        <div class="popup-box results-popup" role="dialog" aria-modal="true" aria-labelledby="results-title">
+            <h2 id="results-title">Final results</h2>
+            <p>@_match.GameName</p>
 
             @if (SortedPlayers.Any())
             {
-                @if (IsLeekhaMode && TwoTeamMode)
-                {
-                    var result = MatchResults.LeekhaTeams(_match);
-                    <div class="winner-box">
-                        @if (result.IsDraw)
+                <div class="winner-box">
+                    @if (IsLeekhaMode && TwoTeamMode)
+                    {
+                        var result = MatchResults.LeekhaTeams(_match);
+                        @if (result.IsDraw || result.HasWinner)
                         {
-                            <h4>🏆 Draw</h4>
-                            <p class="winner-name">
-                                @string.Join(" & ", result.WinnerTeams.Select(t => $"Team {t}"))
-                            </p>
-                            <p>@result.Message</p>
-                        }
-                        else if (result.HasWinner)
-                        {
-                            <h4>🏆 Winner</h4>
-                            <p class="winner-name">Team @result.WinnerTeams[0]</p>
+                            <span class="winner-label"><Icon Name="trophy" />@(result.IsDraw ? "Draw" : "Winner")</span>
+                            <p class="winner-name">@string.Join(" & ", result.WinnerTeams.Select(t => $"Team {t}"))</p>
                             <p>@result.Message</p>
                         }
                         else
                         {
-                            <h4>No winner yet</h4>
-                            <p class="winner-name">@result.Message</p>
+                            <span class="winner-label">No winner yet</span>
+                            <p class="winner-note">@result.Message</p>
                         }
-                    </div>
-                }
-                else if (IsLeekhaMode)
-                {
-                    var losers = GetLeekhaLosers();
-                    <div class="winner-box">
-                        @if (losers.Count > 1)
+                    }
+                    else if (IsLeekhaMode)
+                    {
+                        var losers = GetLeekhaLosers();
+                        @if (losers.Count > 0)
                         {
-                            <h4>💥 Losers</h4>
-                            <p class="winner-name">
-                                @string.Join(" & ", losers.Select(l => l.Name))
-                            </p>
-                            <p>reached 101 points and lose</p>
-                        }
-                        else if (losers.Count == 1)
-                        {
-                            <h4>💥 Loser</h4>
-                            <p class="winner-name">@losers[0].Name</p>
-                            <p>reached 101 points and loses</p>
+                            <span class="winner-label">@(losers.Count > 1 ? "Losers" : "Loser")</span>
+                            <p class="winner-name">@string.Join(" & ", losers.Select(l => l.Name))</p>
+                            <p>@(losers.Count > 1 ? "reached 101 points and lose" : "reached 101 points and loses")</p>
                         }
                         else
                         {
-                            <h4>No loser yet</h4>
-                            <p class="winner-name">No one has reached 101 points yet.</p>
+                            <span class="winner-label">No loser yet</span>
+                            <p class="winner-note">No one has reached 101 points yet.</p>
                         }
-                    </div>
-                }
-                else if (TwoTeamMode && !Is41Mode && TeamNumbers.Count() > 1)
-                {
-                    var teams = MatchResults.WinningTeams(_match);
-
-                    <div class="winner-box">
-                        <h4>🏆 @(teams.Count > 1 ? "Draw" : "Winner")</h4>
+                    }
+                    else if (TwoTeamMode && !Is41Mode && TeamNumbers.Count() > 1)
+                    {
+                        var teams = MatchResults.WinningTeams(_match);
+                        <span class="winner-label"><Icon Name="trophy" />@(teams.Count > 1 ? "Draw" : "Winner")</span>
                         <p class="winner-name">@string.Join(" & ", teams.Select(t => $"Team {t.Team}"))</p>
                         @foreach (var team in teams)
                         {
                             <p>@string.Join(", ", TeamPlayers(team.Team).Select(p => p.Name))</p>
                         }
                         <p>@teams[0].Score points@(teams.Count > 1 ? " each" : "")</p>
-                    </div>
-                }
-                else
-                {
-                    var winners = MatchResults.WinningPlayers(_match);
-                    var bestScore = winners.FirstOrDefault()?.Score;
-
-                    <div class="winner-box">
-                        @if (winners.Count > 1)
+                    }
+                    else
+                    {
+                        var winners = MatchResults.WinningPlayers(_match);
+                        @if (winners.Count > 0)
                         {
-                            <h4>🏆 Draw</h4>
-                            <p class="winner-name">
-                                @string.Join(" & ", winners.Select(w => w.Name))
-                            </p>
-                            <p>@bestScore points each</p>
-                        }
-                        else if (winners.Count == 1)
-                        {
-                            <h4>Winner</h4>
-                            <p class="winner-name">@winners[0].Name</p>
-                            <p>@bestScore points</p>
+                            <span class="winner-label"><Icon Name="trophy" />@(winners.Count > 1 ? "Draw" : "Winner")</span>
+                            <p class="winner-name">@string.Join(" & ", winners.Select(w => w.Name))</p>
+                            <p>@winners[0].Score points@(winners.Count > 1 ? " each" : "")</p>
                         }
                         else
                         {
-                            <h4>No winner</h4>
-                            <p class="winner-name">No team reached the goal with both partners on zero or above.</p>
+                            <span class="winner-label">No winner</span>
+                            <p class="winner-note">No team reached the goal with both partners on zero or above.</p>
                         }
-                    </div>
-                }
+                    }
+                </div>
 
                 <table>
                     <thead>
                         <tr>
-                            <th>#</th>
+                            <th class="result-place">#</th>
                             <th>Name</th>
                             @if (TwoTeamMode)
                             {
                                 <th>Team</th>
                             }
-                            <th>Score</th>
+                            <th class="result-score">Score</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -582,13 +455,13 @@ else
                                 placement = placement + 1 + SortedPlayers.Count(p => p.Score == prevScore) - 1;
                             }
                             <tr>
-                                <td>@placement</td>
+                                <td class="result-place">@placement</td>
                                 <td>@player.Name</td>
                                 @if (TwoTeamMode)
                                 {
                                     <td>Team @TeamNumber(player)</td>
                                 }
-                                <td style="text-align: center; font-weight: 700;">@player.Score</td>
+                                <td class="result-score">@player.Score</td>
                             </tr>
                             prevScore = player.Score;
                         }
@@ -600,11 +473,22 @@ else
                 <p>There are no players to display.</p>
             }
 
-            <div class="actions-row" style="margin-top: 1.5rem;">
+            <div class="actions-row">
+                <button type="button" class="btn btn-primary" @onclick="ResetMatch"><Icon Name="rotate-ccw" />Play again</button>
+                <button type="button" class="btn btn-outline" @onclick="CloneMatch"><Icon Name="copy" />Clone match</button>
                 <button type="button" class="btn btn-outline" @onclick="CloseResults">Close</button>
-                <button type="button" class="btn btn-outline" @onclick="ResetMatch">🔄 New Match from Start</button>
-                <button type="button" class="btn btn-outline" @onclick="CloneMatch">📋 Clone Match</button>
             </div>
+        </div>
+    </div>
+}
+
+@if (_showErrorPopup)
+{
+    <div class="popup-backdrop">
+        <div class="popup-box" role="alertdialog" aria-modal="true" aria-labelledby="error-title">
+            <h2 id="error-title">Something went wrong</h2>
+            <p>@_errorMessage</p>
+            <button type="button" class="btn btn-primary" @onclick="CloseErrorPopup">OK</button>
         </div>
     </div>
 }
@@ -681,11 +565,9 @@ else
             return;
         }
         var delta = increase ? selected : -selected;
-        await ChangeScore(player, delta);
-
         _selectedValues.Remove(player.Id);
         _ = SaveSelectedValues();
-        StateHasChanged();
+        await ChangeScore(player, delta);
     }
 
     private bool TwoTeamMode => _match?.TwoTeamMode == true;
@@ -711,10 +593,8 @@ else
         return _match.Players.Where(p => p.Score >= 101).ToList();
     }
 
-    private int DisplayScore(GamePlayer player) => player.Score;
-
     private bool HasWon41(GamePlayer player) =>
-        _match is not null && Is41Mode && DisplayScore(player) >= 41 && MatchResults.CanWin(_match, player);
+        _match is not null && Is41Mode && player.Score >= 41 && MatchResults.CanWin(_match, player);
 
     private async Task ToggleTwoTeamMode(ChangeEventArgs e)
     {
@@ -756,12 +636,25 @@ else
         }
     }
 
-    private string GetSmileSize(int score)
+    private static string GetSmileSize(int score)
     {
-        var size = 1.2 + Math.Abs(score) * 0.08;
-        if (size > 4) size = 4;
+        var size = Math.Min(1.2 + Math.Abs(score) * 0.03, 2.4);
         return size.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
     }
+
+    private RenderFragment CustomScore(GamePlayer player) =>
+        @<div class="custom-score-group">
+            <button type="button" class="score-btn score-btn-minus" aria-label="Subtract this amount" @onclick="() => HandleCustomScore(player, false)">−</button>
+            <input type="number"
+                   inputmode="numeric"
+                   class="custom-score-input"
+                   aria-label="Other amount for @player.Name"
+                   value="@GetCustomAmount(player.Id)"
+                   @oninput="e => SetCustomAmount(player.Id, e.Value?.ToString())"
+                   placeholder="Other"
+                   min="0" />
+            <button type="button" class="score-btn score-btn-plus" aria-label="Add this amount" @onclick="() => HandleCustomScore(player, true)">+</button>
+        </div>;
 
     private IEnumerable<IGrouping<string, ScoreEntry>> HistoryByPlayer =>
         _scoreHistory
@@ -789,6 +682,7 @@ else
         }
 
         var delta = increase ? amount.Value : -amount.Value;
+        _customScoreAmounts.Remove(player.Id);
         _ = ChangeScore(player, delta);
     }
 
@@ -1113,11 +1007,6 @@ else
                 StateHasChanged();
                 return;
             }
-
-            if (_customScoreAmounts.Remove(player.Id))
-            {
-                StateHasChanged();
-            }
         }
         finally
         {
@@ -1403,24 +1292,4 @@ else
         _showQrPopup = false;
         _qrCodeSvg = string.Empty;
     }
-
-    private string StatusBarColor => _statusMessage switch
-    {
-        var m when m.Contains("removed") => "#991b1b",
-        var m when m.Contains("added") => "#065f46",
-        var m when m.Contains("copied") => "#92400e",
-        var m when m.Contains("Name updated") => "#3730a3",
-        var m when m.Contains("Score updated") => "#6b21a8",
-        _ => "var(--dark)"
-    };
-
-    private string StatusBarBg => _statusMessage switch
-    {
-        var m when m.Contains("removed") => "var(--danger-bg)",
-        var m when m.Contains("added") => "var(--success-bg)",
-        var m when m.Contains("copied") => "#fef3c7",
-        var m when m.Contains("Name updated") => "var(--primary-light)",
-        var m when m.Contains("Score updated") => "#f3e8ff",
-        _ => "transparent"
-    };
 }
