@@ -79,6 +79,7 @@ Systemet låter användare:
 - My Matches visar alla kopplade matcher med poäng och resultat, på alla enheter
 - Klonade och återställda matcher behåller kopplingen
 - Glömt lösenord via e-post, byta lösenord och radera kontot
+- Nya konton kan vara öppna, kräva inbjudningskod eller vara stängda (styrs från App Admin)
 
 ### Spellägen
 
@@ -211,6 +212,7 @@ Projektet är uppdelat i tre huvuddelar:
 #### Konton
 
 - `GET /api/account` → Vem som är inloggad
+- `GET /api/account/registration` → Om nya konton kräver kod eller är stängda
 - `POST /api/account/register` → Skapa konto
 - `POST /api/account/login` → Logga in
 - `POST /api/account/logout` → Logga ut
@@ -277,6 +279,9 @@ Testerna använder en egen tillfällig databas.
   | `Smtp__UserName` och `Smtp__Password` | Kontot som skickar mejl. För Gmail: adressen och ett applösenord |
   | `Smtp__Host`, `Smtp__Port`, `Smtp__From` | Behövs bara för andra än Gmail |
   | `ClientIpHeader` | Headern där en proxy skickar besökarens IP-adress, till exempel `CF-Connecting-IP`. Utan den delar alla på gränsen för inloggningsförsök |
+  | `ADMIN_API_KEY` | Valfritt, nyckeln för App Admin (minst 32 tecken). Utan den är admin-delen avstängd |
+
+  Med `ADMIN_API_KEY` startar en admin-del på port `8090`. Där kan App Admin se antal konton och matcher, öppna eller stänga för nya konton och skapa inbjudningskoder som fungerar en gång i 7 dagar. Porten får aldrig öppnas mot internet.
 
   Inloggning kräver https i produktion (localhost går också bra). Utan SMTP skrivs länken i loggen under utveckling.
 - Nya tabeller läggs till automatiskt i en databas som redan finns. Nya kolumner i gamla tabeller gör det inte.

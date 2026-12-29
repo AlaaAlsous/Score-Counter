@@ -32,6 +32,8 @@ public class DatabaseSetupTests : IDisposable
                 DROP TABLE AspNetUserTokens;
                 DROP TABLE AspNetUsers;
                 DROP TABLE DataProtectionKeys;
+                DROP TABLE AppSettings;
+                DROP TABLE Invites;
                 """);
         }
 
