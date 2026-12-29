@@ -60,6 +60,32 @@ public class MatchResultsTests
         Assert.Empty(MatchResults.WinningTeams(match));
     }
 
+    [Theory]
+    [InlineData(null, false, "Winner: Bo", PlayerResult.Lost)]
+    [InlineData(null, true, "Winner: Team 1", PlayerResult.Won)]
+    [InlineData(101, false, "Lost: Bo", PlayerResult.Won)]
+    [InlineData(101, true, "Winner: Team 1", PlayerResult.Won)]
+    public void Outcome_FollowsTheModeOfTheMatch(int? maxScore, bool teams, string text, PlayerResult forAnna)
+    {
+        var match = Match(true, ("Anna", 90, 1), ("Bo", 102, 2), ("Cia", 60, 1), ("Dan", 10, 2));
+        match.MaxScore = maxScore;
+        match.TwoTeamMode = teams;
+
+        var outcome = MatchResults.Outcome(match);
+
+        Assert.Equal(text, outcome.Text);
+        Assert.Equal(forAnna, outcome.ResultFor(match.Players[0].Id));
+    }
+
+    [Fact]
+    public void Outcome_WithoutAWinner_IsNotALoss()
+    {
+        var match = Match(true, ("Anna", 90, 1), ("Bo", 20, 2));
+        match.MaxScore = 101;
+
+        Assert.Equal(PlayerResult.None, MatchResults.Outcome(match).ResultFor(match.Players[0].Id));
+    }
+
     private static GameMatch Match(bool highScoreWins, params (string Name, int Score, int Team)[] players) => new()
     {
         HighScoreWins = highScoreWins,
