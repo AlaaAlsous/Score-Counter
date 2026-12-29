@@ -94,6 +94,8 @@ Systemet låter användare:
 
 I 41- och Leekha-läget låses antalet spelare automatiskt till 4 och lag är påslaget från början. En hel runda sparas och ångras på en gång, alla rundor visas i en tabell, och appen säger till när matchen är avgjord. Under **Edit players** ändrar man namn, lag och poäng för hand.
 
+Reglerna för varje spelläge finns under **Rules** på matchsidan, vid New match och på About.
+
 ### Lagläge
 
 - Slå på lag ("Enable teams") direkt i matchvyn
