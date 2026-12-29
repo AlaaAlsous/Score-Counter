@@ -143,11 +143,16 @@
         get => _maxScore;
         set
         {
+            var wasCardGame = _maxScore is 41 or 101;
             _maxScore = value;
             if (value is 41 or 101)
             {
                 _maxPlayers = 4;
                 _playersLocked = true;
+            }
+            else if (wasCardGame)
+            {
+                _playersLocked = false;
             }
         }
     }
@@ -262,7 +267,7 @@
             GameName = _gameName,
             HighScoreWins = _highScoreWins,
             MaxPlayers = _maxPlayers,
-            PlayersLocked = _playersLocked,
+            PlayersLocked = _playersLocked && _playerNames.Count > 0,
             StartScore = _startScore,
             MaxScore = _maxScore,
             PlayerNames = _playerNames,
@@ -286,8 +291,7 @@
         }
         else
         {
-            var message = (await response.Content.ReadAsStringAsync()).Trim('"');
-            ShowError(string.IsNullOrWhiteSpace(message) ? "Could not create the match." : message);
+            ShowError(await response.ReadError());
         }
     }
 

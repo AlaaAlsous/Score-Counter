@@ -690,8 +690,6 @@ else
 
     private bool TwoTeamMode => _match?.TwoTeamMode == true;
 
-    private int TargetScore => Is41Mode ? 41 : _match?.MaxScore ?? 0;
-
     private int TeamNumber(GamePlayer player) => MatchResults.TeamNumber(player);
 
     private IEnumerable<int> TeamNumbers =>
@@ -736,7 +734,7 @@ else
         if (!response.IsSuccessStatusCode)
         {
             _match.TwoTeamMode = previous;
-            ShowError(await response.Content.ReadAsStringAsync());
+            ShowError(await response.ReadError());
             StateHasChanged();
         }
     }
@@ -754,7 +752,7 @@ else
         }
         else
         {
-            ShowError(await response.Content.ReadAsStringAsync());
+            ShowError(await response.ReadError());
         }
     }
 
@@ -802,11 +800,7 @@ else
         _match?.Players ?? Enumerable.Empty<GamePlayer>();
 
     private IEnumerable<GamePlayer> SortedPlayers =>
-        _match is null
-            ? Enumerable.Empty<GamePlayer>()
-            : _match.HighScoreWins
-                ? _match.Players.OrderByDescending(p => p.Score)
-                : _match.Players.OrderBy(p => p.Score);
+        _match is null ? Enumerable.Empty<GamePlayer>() : MatchResults.Ranking(_match);
 
     private void RegisterHubHandlers()
     {
@@ -912,6 +906,10 @@ else
     {
         if (Id != _currentHubMatchId)
         {
+            _match = null;
+            _scoreHistory = new();
+            _links = null;
+            _isLoading = true;
             await ConnectAndJoin();
             await LoadMatch();
         }
@@ -919,18 +917,7 @@ else
 
     private async Task ConnectAndJoin()
     {
-        if (_hub is not null)
-        {
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(_currentHubMatchId) && _hub.State == HubConnectionState.Connected)
-                {
-                    await _hub.SendAsync("LeaveMatch", _currentHubMatchId);
-                }
-            }
-            catch { }
-            await _hub.DisposeAsync();
-        }
+        await Disconnect();
 
         _hub = new HubConnectionBuilder()
             .WithUrl(Nav.ToAbsoluteUri("/matchevents"))
@@ -945,25 +932,53 @@ else
             await InvokeAsync(RefreshMatch);
         };
 
-        await _hub.StartAsync();
-        await _hub.SendAsync("JoinMatch", Id);
         _currentHubMatchId = Id;
+        if (!await TryStart(hub)) _ = KeepConnecting(hub);
+    }
+
+    private async Task<bool> TryStart(HubConnection hub)
+    {
+        try
+        {
+            await hub.StartAsync();
+            await hub.SendAsync("JoinMatch", Id);
+            return true;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    // The automatic reconnect only works after a first connection.
+    private async Task KeepConnecting(HubConnection hub)
+    {
+        while (_hub == hub && hub.State == HubConnectionState.Disconnected)
+        {
+            await Task.Delay(TimeSpan.FromSeconds(5));
+            if (_hub != hub || !await TryStart(hub)) continue;
+            await InvokeAsync(RefreshMatch);
+            return;
+        }
+    }
+
+    private async Task Disconnect()
+    {
+        if (_hub is not { } hub) return;
+
+        _hub = null;
+        try
+        {
+            if (hub.State == HubConnectionState.Connected)
+                await hub.SendAsync("LeaveMatch", _currentHubMatchId);
+        }
+        catch { }
+        await hub.DisposeAsync();
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (_hub is not null)
-        {
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(_currentHubMatchId) && _hub.State == HubConnectionState.Connected)
-                {
-                    await _hub.SendAsync("LeaveMatch", _currentHubMatchId);
-                }
-            }
-            catch { }
-            await _hub.DisposeAsync();
-        }
+        await Disconnect();
 
         _scoreLock.Dispose();
     }
@@ -998,6 +1013,13 @@ else
             {
                 await RecentMatches.Add(_match);
             }
+        }
+        catch (HttpRequestException ex)
+        {
+            if (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+                _match = null;
+            else
+                ShowError("Could not fetch the match.");
         }
         catch
         {
@@ -1087,7 +1109,7 @@ else
             {
                 player.Score = originalScore;
                 _statusMessage = string.Empty;
-                ShowError(await response.Content.ReadAsStringAsync());
+                ShowError(await response.ReadError());
                 StateHasChanged();
                 return;
             }
@@ -1122,7 +1144,7 @@ else
             }
             else
             {
-                ShowError((await response.Content.ReadAsStringAsync()).Trim('"'));
+                ShowError(await response.ReadError());
             }
         }
         finally
@@ -1173,7 +1195,7 @@ else
         }
         else
         {
-            ShowError(await response.Content.ReadAsStringAsync());
+            ShowError(await response.ReadError());
         }
     }
 
@@ -1210,7 +1232,7 @@ else
         else
         {
             _editingName = originalName;
-            ShowError(await response.Content.ReadAsStringAsync());
+            ShowError(await response.ReadError());
             StateHasChanged();
         }
     }
@@ -1235,7 +1257,7 @@ else
         }
         else
         {
-            ShowError(await response.Content.ReadAsStringAsync());
+            ShowError(await response.ReadError());
         }
     }
 
@@ -1268,7 +1290,7 @@ else
         }
         else
         {
-            ShowError(await response.Content.ReadAsStringAsync());
+            ShowError(await response.ReadError());
         }
     }
 
@@ -1291,7 +1313,7 @@ else
         }
         else
         {
-            ShowError(await response.Content.ReadAsStringAsync());
+            ShowError(await response.ReadError());
         }
     }
 
@@ -1314,7 +1336,7 @@ else
         }
         else
         {
-            ShowError(await response.Content.ReadAsStringAsync());
+            ShowError(await response.ReadError());
         }
     }
 
@@ -1328,7 +1350,9 @@ else
 
     private async Task HideStatusMessage()
     {
+        var message = _statusMessage;
         await Task.Delay(2000);
+        if (_statusMessage != message) return;
         _statusMessage = string.Empty;
         await InvokeAsync(StateHasChanged);
     }

@@ -37,7 +37,7 @@
             return;
         }
 
-        NavManager.NavigateTo($"/match/{_matchId.Trim()}");
+        NavManager.NavigateTo($"/match/{Uri.EscapeDataString(_matchId.Trim())}");
     }
 
     private void HandleKey(KeyboardEventArgs e)
