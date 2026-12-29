@@ -109,6 +109,47 @@ public class MatchEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, (await _client.GetAsync("/match/anything")).StatusCode);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("/any/reset")]
+    [InlineData("/any/clone")]
+    public async Task NewMatches_AreLimitedPerDay(string address)
+    {
+        for (var i = 0; i < MatchLimits.NewMatchesPerDay; i++)
+            await _client.PostAsJsonAsync("/api/match", new MatchRequestDto());
+
+        var response = await _client.PostAsJsonAsync($"/api/match{address}", new MatchRequestDto { GameName = "Test" });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+        Assert.Contains("tomorrow", await response.Content.ReadFromJsonAsync<string>());
+    }
+
+    [Fact]
+    public async Task NewMatches_AreCountedPerAccount()
+    {
+        for (var i = 0; i < MatchLimits.NewMatchesPerDay; i++)
+            await _client.PostAsJsonAsync("/api/match", new MatchRequestDto());
+
+        await _client.PostAsJsonAsync("/api/account/register",
+            new RegisterRequestDto { Email = "anna@example.com", UserName = "anna", Password = "Test-password-1" });
+
+        Assert.Equal(HttpStatusCode.Created,
+            (await _client.PostAsJsonAsync("/api/match", new MatchRequestDto { GameName = "Test" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Changes_AreLimitedPerMinuteButReadingIsNot()
+    {
+        var match = await Create(new MatchRequestDto { GameName = "Test", PlayerNames = ["Anna"] });
+        var responses = new List<HttpStatusCode>();
+        for (var i = 0; i < MatchLimits.ChangesPerMinute * 2 + 1; i++)
+            responses.Add((await Score(match, 0, "amount=0&operation=increase")).StatusCode);
+
+        Assert.True(responses.Take(MatchLimits.ChangesPerMinute).All(s => s == HttpStatusCode.BadRequest));
+        Assert.Contains(HttpStatusCode.TooManyRequests, responses);
+        Assert.Equal(match.Id, (await Load(match.Id)).Id);
+    }
+
     private async Task<GameMatch> Create(MatchRequestDto request)
     {
         var response = await _client.PostAsJsonAsync("/api/match", request);

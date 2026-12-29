@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 using Azure.Security.KeyVault.Secrets;
 using Azure.Identity;
 using Backend.Hubs;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 
@@ -76,15 +78,27 @@ builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = async (context, cancellationToken) =>
-        await context.HttpContext.Response.WriteAsJsonAsync("Too many attempts. Try again in a minute.", cancellationToken);
-    options.AddPolicy(AccountEndpoints.RateLimitPolicy, http =>
     {
-        var fromProxy = string.IsNullOrWhiteSpace(clientIpHeader) ? null : http.Request.Headers[clientIpHeader].FirstOrDefault();
-        return RateLimitPartition.GetFixedWindowLimiter(
-            fromProxy ?? http.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
-            _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) });
-    });
+        var policy = context.HttpContext.GetEndpoint()?.Metadata.GetMetadata<EnableRateLimitingAttribute>()?.PolicyName;
+        var message = policy == MatchEndpoints.NewMatchPolicy
+            ? $"You can create {MatchLimits.NewMatchesPerDay} matches a day. Try again tomorrow."
+            : "Too many attempts. Try again in a minute.";
+        await context.HttpContext.Response.WriteAsJsonAsync(message, cancellationToken);
+    };
+    options.AddPolicy(AccountEndpoints.RateLimitPolicy, http => Limit(ClientIp(http), 20, TimeSpan.FromMinutes(1)));
+    options.AddPolicy(MatchEndpoints.ChangePolicy, http => Limit(ClientIp(http), MatchLimits.ChangesPerMinute, TimeSpan.FromMinutes(1)));
+    options.AddPolicy(MatchEndpoints.NewMatchPolicy, http =>
+        Limit(http.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? ClientIp(http), MatchLimits.NewMatchesPerDay, TimeSpan.FromDays(1)));
 });
+
+string ClientIp(HttpContext http)
+{
+    var fromProxy = string.IsNullOrWhiteSpace(clientIpHeader) ? null : http.Request.Headers[clientIpHeader].FirstOrDefault();
+    return fromProxy ?? http.Connection.RemoteIpAddress?.ToString() ?? string.Empty;
+}
+
+static RateLimitPartition<string> Limit(string key, int permits, TimeSpan window) =>
+    RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions { PermitLimit = permits, Window = window });
 
 if (builder.Environment.IsDevelopment())
 {

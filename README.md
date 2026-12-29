@@ -107,6 +107,12 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
 - Kontroll av duplicerade namn
 - Max Players-validering — kan inte sänkas under antal tillagda spelare
 
+### Gränser
+
+- Högst 500 nya matcher per dag för varje konto. Gäster räknas per IP-adress. Reset och Clone räknas också
+- Högst 600 ändringar i matcher per minut från samma IP-adress
+- Räkningen börjar om när servern startas om
+
 ### Poängsystem
 
 - Öka poäng (+1, +5)
@@ -279,7 +285,7 @@ Testerna använder en egen tillfällig databas.
   | `PublicUrl` | Appens adress, för länken i mejlet. Utan den går det inte att återställa lösenord |
   | `Smtp__UserName` och `Smtp__Password` | Kontot som skickar mejl. För Gmail: adressen och ett applösenord |
   | `Smtp__Host`, `Smtp__Port`, `Smtp__From` | Behövs bara för andra än Gmail |
-  | `ClientIpHeader` | Headern där en proxy skickar besökarens IP-adress, till exempel `CF-Connecting-IP`. Utan den delar alla på gränsen för inloggningsförsök |
+  | `ClientIpHeader` | Headern där en proxy skickar besökarens IP-adress, till exempel `CF-Connecting-IP`. Utan den delar alla på gränserna för inloggningsförsök, nya matcher och ändringar |
   | `ADMIN_API_KEY` | Valfritt, nyckeln för App Admin (minst 32 tecken). Utan den är admin-delen avstängd |
 
   Med `ADMIN_API_KEY` startar en admin-del på port `8090`. Där kan App Admin se antal konton och matcher, öppna eller stänga för nya konton och skapa inbjudningskoder som fungerar en gång i 7 dagar. Porten får aldrig öppnas mot internet.

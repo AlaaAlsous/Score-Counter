@@ -6,6 +6,9 @@ using Shared;
 
 public static class MatchEndpoints
 {
+    public const string NewMatchPolicy = "new-match";
+    public const string ChangePolicy = "match-change";
+
     private static readonly string PlayerNameTooLong = $"Player names can have at most {MatchLimits.PlayerNameLength} characters.";
 
     private const string InvalidCharacters = "Names cannot have control characters.";
@@ -35,6 +38,9 @@ public static class MatchEndpoints
 
     public static void MapMatchEndpoints(this WebApplication app)
     {
+        var creates = app.MapGroup("").RequireRateLimiting(NewMatchPolicy);
+        var changes = app.MapGroup("").RequireRateLimiting(ChangePolicy);
+
         app.MapGet("/api/match/{id}", (string id, MatchStore store) =>
         {
             if (string.IsNullOrWhiteSpace(id))
@@ -44,7 +50,7 @@ public static class MatchEndpoints
             return Results.NotFound("Match not found.");
         });
 
-        app.MapPost("/api/match", (MatchRequestDto request, ClaimsPrincipal principal, MatchStore store, PlayerLinks links) =>
+        creates.MapPost("/api/match", (MatchRequestDto request, ClaimsPrincipal principal, MatchStore store, PlayerLinks links) =>
         {
             if (string.IsNullOrWhiteSpace(request.GameName))
                 return Results.BadRequest("GameName is required.");
@@ -58,7 +64,7 @@ public static class MatchEndpoints
             return Results.Created(url, new MatchResponseDto { Id = match.Id, Url = url });
         });
 
-        app.MapPost("/api/match/{id}/reset", async (string id, MatchStore store, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
+        creates.MapPost("/api/match/{id}/reset", async (string id, MatchStore store, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id))
                 return Results.BadRequest("Match ID is required.");
@@ -83,7 +89,7 @@ public static class MatchEndpoints
             return Results.Created(url, new MatchResponseDto { Id = newMatch.Id, Url = url });
         });
 
-        app.MapPost("/api/match/{id}/clone", (string id, MatchStore store, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
+        creates.MapPost("/api/match/{id}/clone", (string id, MatchStore store, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id))
                 return Results.BadRequest("Match ID is required.");
@@ -117,7 +123,7 @@ public static class MatchEndpoints
             return Results.Created(url, new MatchResponseDto { Id = clonedMatch.Id, Url = url });
         });
 
-        app.MapPost("/api/match/{id}/player", async (string id, string playerName, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        changes.MapPost("/api/match/{id}/player", async (string id, string playerName, MatchStore store, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
             if (string.IsNullOrWhiteSpace(playerName)) return Results.BadRequest("Player name is required.");
@@ -138,7 +144,7 @@ public static class MatchEndpoints
             return Results.Ok(newPlayer);
         });
 
-        app.MapPut("/api/match/{id}/player/{playerId}/score", async (string id, string playerId, int? newScore, int? amount, string? operation, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        changes.MapPut("/api/match/{id}/player/{playerId}/score", async (string id, string playerId, int? newScore, int? amount, string? operation, MatchStore store, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
             if (string.IsNullOrWhiteSpace(playerId)) return Results.BadRequest("Player ID is required.");
@@ -156,7 +162,7 @@ public static class MatchEndpoints
             return Results.Ok(updated);
         });
 
-        app.MapPut("/api/match/{id}/player/{playerId}/name", async (string id, string playerId, string newName, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        changes.MapPut("/api/match/{id}/player/{playerId}/name", async (string id, string playerId, string newName, MatchStore store, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
             if (string.IsNullOrWhiteSpace(playerId)) return Results.BadRequest("Player ID is required.");
@@ -176,7 +182,7 @@ public static class MatchEndpoints
             return Results.Ok(updated);
         });
 
-        app.MapDelete("/api/match/{id}/player/{playerId}", async (string id, string playerId, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        changes.MapDelete("/api/match/{id}/player/{playerId}", async (string id, string playerId, MatchStore store, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
             if (string.IsNullOrWhiteSpace(playerId)) return Results.BadRequest("Player ID is required.");
@@ -204,7 +210,7 @@ public static class MatchEndpoints
             return Results.Ok(history);
         });
 
-        app.MapPost("/api/match/{id}/history/{entryId:guid}/undo", async (string id, Guid entryId, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        changes.MapPost("/api/match/{id}/history/{entryId:guid}/undo", async (string id, Guid entryId, MatchStore store, IHubContext<MatchEventHub> hub) =>
         {
             if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");
             if (match!.IsFinished) return Results.BadRequest("Match is finished and cannot be modified.");
@@ -215,7 +221,7 @@ public static class MatchEndpoints
             return Results.Ok(updated);
         });
 
-        app.MapPut("/api/match/{id}/player/{playerId}/team", async (string id, string playerId, int team, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        changes.MapPut("/api/match/{id}/player/{playerId}/team", async (string id, string playerId, int team, MatchStore store, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
             if (string.IsNullOrWhiteSpace(playerId)) return Results.BadRequest("Player ID is required.");
@@ -229,7 +235,7 @@ public static class MatchEndpoints
             return Results.Ok(updated);
         });
 
-        app.MapPost("/api/match/{id}/teams", async (string id, bool enabled, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        changes.MapPost("/api/match/{id}/teams", async (string id, bool enabled, MatchStore store, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
             if (!store.SetTwoTeamMode(id, enabled, out var match)) return Results.NotFound("Match not found or is finished.");
@@ -237,7 +243,7 @@ public static class MatchEndpoints
             return Results.Ok(match);
         });
 
-        app.MapPost("/api/match/{id}/finish", async (string id, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        changes.MapPost("/api/match/{id}/finish", async (string id, MatchStore store, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
             if (!store.FinishMatch(id, out var match)) return Results.NotFound("Match not found.");
