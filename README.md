@@ -78,6 +78,8 @@ Systemet låter användare:
 - "Add me" när en match skapas, "Join as ..." i en match och "That's me" vid ett namn som redan finns
 - Matcher kopplas aldrig automatiskt efter namn
 - My Matches visar alla kopplade matcher med poäng och resultat, på alla enheter
+- En match kan tas bort ur My Matches. Den är kvar för de andra, och en skyddad match blir öppen för ändringar
+- Kontosidan visar hur mycket plats matcherna tar
 - Klonade och återställda matcher behåller kopplingen
 - Den som är inloggad kan skapa en skyddad match som bara hen kan ändra. Andra med länken kan följa den live. Raderas kontot blir matchen öppen för ändringar igen
 - Glömt lösenord via e-post, byta lösenord och radera kontot. Ett bytt lösenord loggar ut de andra enheterna direkt
@@ -115,6 +117,7 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4 och lag är p�
 - Högst 500 nya matcher per dag för varje konto. Gäster räknas per IP-adress. Reset och Clone räknas också
 - Högst 600 ändringar i matcher per minut från samma IP-adress
 - Räkningen börjar om när servern startas om
+- Högst 50 MB per konto och 5 GB för hela appen. Gränserna ändras i App Admin. En match räknas för alla som har den i My Matches. När det är fullt går det att läsa, ångra, avsluta och ta bort, men inte spara mer. Storleken är beräknad och mäts högst en gång per minut när poäng sparas, så gränsen kan passeras lite
 - Matcher där ingen med konto är med, och som inte är skyddade, tas bort efter 90 dagar utan nya poäng. Det sker en gång per dygn
 
 ### Poängsystem
@@ -296,7 +299,7 @@ Testerna använder en egen tillfällig databas.
   | `ClientIpHeader` | Headern där en proxy skickar besökarens IP-adress, till exempel `CF-Connecting-IP`. Utan den delar alla på gränserna för inloggningsförsök, nya matcher och ändringar |
   | `ADMIN_API_KEY` | Valfritt, nyckeln för App Admin (minst 32 tecken). Utan den är admin-delen avstängd |
 
-  Med `ADMIN_API_KEY` startar en admin-del på port `8090`. Där kan App Admin se antal konton och matcher, öppna eller stänga för nya konton och skapa inbjudningskoder som fungerar en gång i 7 dagar. App Admin kan också se varje kontos e-post och när det skapades, men aldrig lösenord eller matcher, och ta bort konton. Då loggas personen ut direkt på alla enheter. Porten får aldrig öppnas mot internet.
+  Med `ADMIN_API_KEY` startar en admin-del på port `8090`. Där kan App Admin se antal konton och matcher, se och begränsa lagringen, öppna eller stänga för nya konton och skapa inbjudningskoder som fungerar en gång i 7 dagar. App Admin kan också se varje kontos e-post, lagring och när det skapades, men aldrig lösenord eller matcher, och ta bort konton. Då loggas personen ut direkt på alla enheter. Porten får aldrig öppnas mot internet.
 
   Inloggning kräver https i produktion (localhost går också bra). Utan SMTP skrivs länken i loggen under utveckling.
 - Nya tabeller läggs till automatiskt i en databas som redan finns. Nya kolumner i gamla tabeller gör det inte.
