@@ -28,6 +28,13 @@
         <p class="my-matches-empty">No matches yet. Create one and choose "Add me", or open a match and choose "That's me" next to your name.</p>
     }
 
+    @if (_removeError is not null)
+    {
+        <div class="card-body">
+            <div class="alert alert-danger" role="alert">@_removeError</div>
+        </div>
+    }
+
     @if (_matches.Count > 0)
     {
         <ul class="my-matches">
@@ -45,6 +52,7 @@
                             <span class="my-match-result my-match-result-@ResultClass(match)">@ResultText(match)</span>
                         </span>
                     </a>
+                    <button type="button" class="my-match-remove" @onclick="() => _toRemove = match" title="Remove from My matches" aria-label="Remove @match.GameName from My matches"><Icon Name="x" /></button>
                 </li>
             }
         </ul>
@@ -57,11 +65,22 @@
     }
 </div>
 
+@if (_toRemove is { } removing)
+{
+    <ConfirmDialog Title="Remove from My matches?"
+                   Text="@RemoveText(removing)"
+                   ConfirmText="Yes, remove"
+                   OnConfirm="() => Remove(removing)"
+                   OnCancel="() => _toRemove = null" />
+}
+
 @code {
     private readonly List<MyMatchDto> _matches = [];
     private string? _error;
     private bool _hasMore;
     private bool _isLoading = true;
+    private MyMatchDto? _toRemove;
+    private string? _removeError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -76,8 +95,7 @@
         _isLoading = false;
         if (response.StatusCode == HttpStatusCode.Unauthorized)
         {
-            Session.Expired();
-            Nav.NavigateTo("/login" + ReturnUrl.Query("/my-matches"), replace: true);
+            GoToLogin();
             return;
         }
 
@@ -88,6 +106,36 @@
         // A match created since the last page moves the others, so one can come twice.
         _matches.AddRange(page!.Matches.Where(m => _matches.All(known => known.Id != m.Id)));
         _hasMore = page.HasMore;
+    }
+
+    private void GoToLogin()
+    {
+        Session.Expired();
+        Nav.NavigateTo("/login" + ReturnUrl.Query("/my-matches"), replace: true);
+    }
+
+    private static string RemoveText(MyMatchDto match) =>
+        $"{match.GameName} disappears from your list on all your devices. The match stays for the others who have it"
+        + (match.IsOwner ? ", and everyone with the link can then change it." : ".")
+        + $" It is deleted after {MatchLimits.GuestMatchDays} days without new scores if no account has it.";
+
+    private async Task Remove(MyMatchDto match)
+    {
+        _toRemove = null;
+        var response = await Http.DeleteAsync($"api/account/matches/{match.Id}");
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            GoToLogin();
+            return;
+        }
+
+        // Not found means that it was already removed on another device.
+        var isGone = response.IsSuccessStatusCode || response.StatusCode == HttpStatusCode.NotFound;
+        _removeError = isGone ? null : await response.ReadError();
+        if (!isGone) return;
+
+        _matches.Remove(match);
+        if (_matches.Count == 0 && _hasMore) await LoadMore();
     }
 
     private static string ResultText(MyMatchDto match) =>

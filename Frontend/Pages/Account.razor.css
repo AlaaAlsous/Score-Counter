@@ -75,6 +75,25 @@
   flex: 0 1 22rem;
 }
 
+.storage-bar {
+  flex: 0 1 22rem;
+  height: 0.6rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--subtle-bg);
+}
+
+.storage-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--primary);
+}
+
+.storage-bar.full span {
+  background: var(--danger);
+}
+
 .delete-account {
   border-color: var(--danger-border);
 }
@@ -113,7 +132,8 @@
     flex: 1;
   }
 
-  .appearance ::deep .theme-picker {
+  .appearance ::deep .theme-picker,
+  .storage-bar {
     flex: 1 0 100%;
   }
 }

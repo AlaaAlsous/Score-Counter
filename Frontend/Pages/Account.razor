@@ -36,6 +36,19 @@
             <ThemePicker />
         </section>
 
+        @if (_storage is { } storage)
+        {
+            <section class="card appearance">
+                <div class="appearance-text">
+                    <h2>Storage</h2>
+                    <p>@StorageText(storage)</p>
+                </div>
+                <div class="storage-bar @(storage.UsedBytes >= storage.LimitBytes ? "full" : "")" role="progressbar" aria-label="Used storage" aria-valuemin="0" aria-valuemax="100" aria-valuenow="@StoragePercent(storage)">
+                    <span style="width: @StoragePercent(storage)%"></span>
+                </div>
+            </section>
+        }
+
         <section class="card">
             <div class="card-header">
                 <h2>Change password</h2>
@@ -95,6 +108,7 @@
 }
 
 @code {
+    private StorageDto? _storage;
     private ChangePasswordRequestDto _password = new();
     private string _deletePassword = string.Empty;
     private string? _logoutError;
@@ -107,8 +121,28 @@
     protected override async Task OnInitializedAsync()
     {
         await Session.EnsureLoaded();
-        if (!Session.IsLoggedIn) GoToLogin();
+        if (!Session.IsLoggedIn)
+        {
+            GoToLogin();
+            return;
+        }
+
+        var response = await Http.GetAsync("api/account/storage");
+        if (response.IsSuccessStatusCode) _storage = await response.Content.ReadFromJsonAsync<StorageDto>();
     }
+
+    private static int StoragePercent(StorageDto storage) => (int)Math.Min(100, storage.UsedBytes * 100 / storage.LimitBytes);
+
+    private static string StorageText(StorageDto storage) =>
+        $"{Size(storage.UsedBytes)} of {Size(storage.LimitBytes)} used by My matches."
+        + (storage.UsedBytes >= storage.LimitBytes ? " Remove matches there to save new ones." : string.Empty);
+
+    private static string Size(long bytes) => bytes switch
+    {
+        < 1024 * 1024 => string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024.0:0.#} KB"),
+        < 1024 * 1024 * 1024 => string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024.0 / 1024:0.#} MB"),
+        _ => string.Create(CultureInfo.InvariantCulture, $"{bytes / 1024.0 / 1024 / 1024:0.#} GB")
+    };
 
     private void GoToLogin() => Nav.NavigateTo("/login" + ReturnUrl.Query("/account"), replace: true);
 
