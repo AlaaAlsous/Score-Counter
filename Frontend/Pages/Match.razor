@@ -411,24 +411,7 @@ else
             </section>
         }
 
-        @if (IsLeekhaMode)
-        {
-            <details class="rules">
-                <summary>Rules</summary>
-                <img src="images/cards/spade-q.svg" alt="Queen of spades" class="card-inline-img card-inline-spade" /> queen 13,
-                <img src="images/cards/diamond.svg" alt="Diamond" class="card-inline-img card-inline-diamond" /> ten 10,
-                each <img src="images/cards/heart.svg" alt="heart" class="card-inline-img card-inline-heart" /> 1.
-                A player who reaches <strong>101</strong> loses. With teams, the whole team loses.
-            </details>
-        }
-        else if (Is41Mode)
-        {
-            <details class="rules">
-                <summary>Rules</summary>
-                Make your bid and get its points, miss it and lose them. Bids of 5 or more give extra points. The bids must be at least @CardGames.MinBidTotal together.
-                @(TwoTeamMode ? "A team wins when one partner reaches 41 and the other is above zero." : "The first player to reach 41 wins.")
-            </details>
-        }
+        <GameRules MaxScore="_match.MaxScore" IsTeams="TwoTeamMode" HighScoreWins="_match.HighScoreWins" />
 
         @if (!Session.IsLoggedIn)
         {

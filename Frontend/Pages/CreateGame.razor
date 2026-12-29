@@ -25,18 +25,13 @@
             }
         </fieldset>
 
-        @if (_maxScore == 41)
-        {
-            <div class="alert alert-info">Exactly 4 players. Everyone bids 2 to 9 tricks in each round, and the goal is 41.</div>
-        }
-        else if (IsLeekhaMode)
+        @if (CardGame is { } cardGame)
         {
             <div class="alert alert-info">
-                Exactly 4 players.
-                <img src="images/cards/spade-q.svg" alt="Queen of spades" class="card-inline-img card-inline-spade" /> queen 13,
-                <img src="images/cards/diamond.svg" alt="Diamond" class="card-inline-img card-inline-diamond" /> ten 10,
-                each <img src="images/cards/heart.svg" alt="heart" class="card-inline-img card-inline-heart" /> 1.
-                The one who reaches 101 loses.
+                @(IsLeekhaMode
+                    ? "For 4 players in two teams. Avoid the queen of spades, the 10 of diamonds and all hearts. A player who reaches 101 loses for the whole team."
+                    : "For 4 players in two teams. Say how many tricks you will take, and get points if you make it. Reach 41 while your partner has more than 0.")
+                <GameRules @key="cardGame" Title="Show the rules" MaxScore="cardGame" />
             </div>
         }
 
@@ -81,7 +76,7 @@
         </div>
 
         <div class="field-grid">
-            @if (!IsLeekhaMode)
+            @if (CardGame is null)
             {
                 <div class="field">
                     <label for="orderByPoints">Who wins?</label>
@@ -169,7 +164,7 @@
 
     private static readonly (string Name, string Info, int? MaxScore)[] _gameTypes =
     [
-        ("Custom", "Any game", null),
+        ("Custom", "Your own rules", null),
         ("41", "Bid and reach 41", 41),
         ("Leekha", "Avoid 101", 101)
     ];
@@ -314,7 +309,7 @@
         var game = new MatchRequestDto
         {
             GameName = _gameName,
-            HighScoreWins = _highScoreWins,
+            HighScoreWins = _maxScore == 41 || _highScoreWins,
             MaxPlayers = _maxPlayers,
             PlayersLocked = _playersLocked && _playerNames.Count > 0,
             TwoTeamMode = CardGame is not null,

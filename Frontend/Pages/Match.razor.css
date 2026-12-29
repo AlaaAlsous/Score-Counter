@@ -120,18 +120,6 @@
   font-size: 0.875rem;
 }
 
-.rules {
-  color: var(--text-muted);
-  font-size: 0.925rem;
-}
-
-.rules summary {
-  padding: 0.25rem 0;
-  color: var(--text-soft);
-  font-weight: 600;
-  cursor: pointer;
-}
-
 .history-btn {
   margin-right: auto;
 }

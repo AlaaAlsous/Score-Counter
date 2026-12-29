@@ -1,0 +1,14 @@
+.home-rules {
+  max-width: 44rem;
+  margin: 2.5rem 0 0;
+}
+
+.home-rules h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+}
+
+.home-rules ::deep .rules {
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--border-color);
+}

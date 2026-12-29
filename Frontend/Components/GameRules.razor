@@ -1,0 +1,139 @@
+@using Shared
+
+<details class="rules">
+    <summary>@Title</summary>
+    @if (MaxScore == CardGames.FortyOne)
+    {
+        <dl>
+            <dt>Goal</dt>
+            <dd>
+                @if (IsTeams)
+                {
+                    <text>Your team wins when one of you has at least <strong>41</strong> and your partner has more than 0.</text>
+                }
+                else
+                {
+                    <text>Be the first to reach <strong>41</strong>.</text>
+                }
+            </dd>
+            <dt>Play</dt>
+            <dd>4 players get 13 cards each. Hearts are always trump. Follow suit if you can. The highest heart takes the trick, or the highest card of the suit led if nobody played a heart.</dd>
+            <dt>Bid</dt>
+            <dd>Look at your cards and say how many tricks you will take, from 2 to 9. If the four bids are less than @CardGames.MinBidTotal together, deal the cards again.</dd>
+            <dt>Points</dt>
+            <dd>
+                <p>Take at least as many tricks as you bid, and you get the points for your bid. Take fewer, and you lose the same points. Extra tricks give nothing.</p>
+                <div class="rules-bids">
+                    <table>
+                        <tbody>
+                            <tr>
+                                <th scope="row">Bid</th>
+                                @foreach (var bid in CardGames.BidPoints.Keys)
+                                {
+                                    <td>@bid</td>
+                                }
+                            </tr>
+                            <tr>
+                                <th scope="row">Points</th>
+                                @foreach (var points in CardGames.BidPoints.Values)
+                                {
+                                    <td>@points</td>
+                                }
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </dd>
+            <dt>Tie</dt>
+            <dd>
+                @if (IsTeams)
+                {
+                    <text>If both teams get there in the same round, the player with the highest score wins it for the team. If they are equal, the highest team total wins. Still equal? Play another round.</text>
+                }
+                else
+                {
+                    <text>If several players get there in the same round, the highest score wins. Equal? Play another round.</text>
+                }
+            </dd>
+        </dl>
+    }
+    else if (MaxScore == CardGames.Leekha)
+    {
+        <dl>
+            <dt>Goal</dt>
+            <dd>
+                Take as few points as you can.
+                @if (IsTeams)
+                {
+                    <text>When a player reaches <strong>101</strong>, the whole team loses.</text>
+                }
+                else
+                {
+                    <text>A player who reaches <strong>101</strong> loses.</text>
+                }
+            </dd>
+            <dt>Points</dt>
+            <dd>
+                <ul class="rules-cards">
+                    <li><img src="images/cards/spade-q.svg" alt="" class="card-inline-img card-inline-spade" />Queen of spades <strong>@CardGames.QueenPoints</strong></li>
+                    <li><img src="images/cards/diamond.svg" alt="" class="card-inline-img card-inline-diamond" />10 of diamonds <strong>@CardGames.TenPoints</strong></li>
+                    <li><img src="images/cards/heart.svg" alt="" class="card-inline-img card-inline-heart" />Each heart <strong>1</strong></li>
+                </ul>
+                <p>That is always @(CardGames.QueenPoints + CardGames.TenPoints + CardGames.Hearts) points in a round.</p>
+            </dd>
+            <dt>Pass</dt>
+            <dd>4 players get 13 cards each. Before the round, everyone passes 3 cards: to the right in one round, to the left in the next.</dd>
+            <dt>Play</dt>
+            <dd>Follow suit if you can. There is no trump: the highest card of the suit led takes the trick, and ace is highest. If you cannot follow suit, you must play the queen of spades or the 10 of diamonds if you have one of them.</dd>
+            <dt>Tie</dt>
+            <dd>
+                @if (IsTeams)
+                {
+                    <text>If both teams have a player at 101 after the same round, the team with the lowest total wins. Equal? Play another round.</text>
+                }
+                else
+                {
+                    <text>If several players reach 101 in the same round, all of them lose.</text>
+                }
+            </dd>
+        </dl>
+    }
+    else
+    {
+        <dl>
+            <dt>Goal</dt>
+            <dd>
+                @if (HighScoreWins is { } highest)
+                {
+                    <text>The @(IsTeams ? "team with the" : "player with the") <strong>@(highest ? "highest" : "lowest")</strong> @(IsTeams ? "total" : "score") wins when you end the match.</text>
+                }
+                else
+                {
+                    <text>You choose whether the highest or the lowest score wins.</text>
+                }
+            </dd>
+            <dt>Points</dt>
+            <dd>Use the buttons, or write your own number under Other and choose + or −. Points can go below 0.</dd>
+            @if (HighScoreWins is null || MaxScore is not null)
+            {
+                <dt>Target</dt>
+                <dd>A target score is a reminder of what you play to. The match goes on until someone chooses End match.</dd>
+            }
+            <dt>Tie</dt>
+            <dd>With the same best score it is a draw.</dd>
+        </dl>
+    }
+    @if (IsCardGame)
+    {
+        <p class="rules-note">People play this in different ways. The app counts points and winners as described here, but it does not check how you play the cards.</p>
+    }
+</details>
+
+@code {
+    [Parameter] public string Title { get; set; } = "Rules";
+    [Parameter] public int? MaxScore { get; set; }
+    [Parameter] public bool IsTeams { get; set; } = true;
+    [Parameter] public bool? HighScoreWins { get; set; }
+
+    private bool IsCardGame => MaxScore is CardGames.FortyOne or CardGames.Leekha;
+}

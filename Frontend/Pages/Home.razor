@@ -1,4 +1,5 @@
 @page "/about"
+@using Shared
 @inject NavigationManager NavManager
 
     <PageTitle>About</PageTitle>
@@ -48,16 +49,23 @@
     <div class="feature">
         <Icon Name="moon" />
         <h2>Dark mode</h2>
-        <p>Toggle between light and dark theme. Works on phones, tablets and computers.</p>
+        <p>Choose light, dark or the same as your device. Works on phones, tablets and computers.</p>
     </div>
     <div class="feature">
         <Icon Name="dices" />
         <h2>41</h2>
-        <p>A special mode for exactly 4 players. Pick a number — 2, 3, 4, 10, 12, 14 or 27 — and race to 41.</p>
+        <p>A trick game for 4 players. Everyone bids, and the app counts the points for each round on the way to 41.</p>
     </div>
     <div class="feature">
         <Icon Name="spade" />
         <h2>Leekha</h2>
-        <p>A card game for 4 players. ♠ Q = 13, ♦ = 10, ♥ = 1 — the first to reach 101 loses.</p>
+        <p>A card game for 4 players where points are bad. The app checks that every round is complete, and shows how close everyone is to 101.</p>
     </div>
 </div>
+
+<section class="home-rules" aria-labelledby="rules-title">
+    <h2 id="rules-title">Rules</h2>
+    <GameRules Title="41" MaxScore="CardGames.FortyOne" />
+    <GameRules Title="Leekha" MaxScore="CardGames.Leekha" />
+    <GameRules Title="Custom match" IsTeams="false" />
+</section>

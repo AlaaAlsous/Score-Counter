@@ -1,0 +1,97 @@
+.rules {
+  color: var(--text-soft);
+  font-size: 0.925rem;
+}
+
+.rules summary {
+  padding: 0.25rem 0;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rules dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.6rem 1rem;
+  max-width: 42rem;
+  margin: 0.5rem 0 0;
+}
+
+.rules dt {
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+.rules dd,
+.rules dd p {
+  margin: 0;
+}
+
+.rules-bids {
+  max-width: 24rem;
+  margin-top: 0.5rem;
+}
+
+.rules-bids table {
+  width: 100%;
+  margin: 0;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.rules-bids th,
+.rules-bids td {
+  padding: 0.3rem 0.15rem;
+  border: none;
+  border-bottom: 1px solid var(--border-color);
+  background: none;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.rules-bids th {
+  width: 3.5rem;
+  padding-left: 0;
+  color: var(--text-muted);
+  font-weight: 500;
+  text-align: left;
+}
+
+.rules-bids tr:last-child td {
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+.rules-cards {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.1rem;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  list-style: none;
+}
+
+.rules-cards li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.rules-note {
+  max-width: 42rem;
+  margin: 0.75rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 360px) {
+  .rules dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.1rem;
+  }
+
+  .rules dd {
+    margin-bottom: 0.6rem;
+  }
+}
