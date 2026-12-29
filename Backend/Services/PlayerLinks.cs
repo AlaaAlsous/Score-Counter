@@ -46,6 +46,14 @@ public class PlayerLinks
     public bool Unlink(string matchId, string userId) =>
         _db.PlayerLinks.Where(l => l.GameMatchId == matchId && l.UserId == userId).ExecuteDelete() > 0;
 
+    // The match stays for the others, like when an account is deleted.
+    public async Task<bool> RemoveFromMyMatches(string matchId, string userId)
+    {
+        var owned = await _db.MatchOwners.Where(o => o.GameMatchId == matchId && o.UserId == userId).ExecuteDeleteAsync();
+        var linked = await _db.PlayerLinks.Where(l => l.GameMatchId == matchId && l.UserId == userId).ExecuteDeleteAsync();
+        return owned + linked > 0;
+    }
+
     // Playing again with the same people keeps the match in everyone's history.
     public void Copy(string fromMatchId, IEnumerable<(Guid From, Guid To)> players, string toMatchId)
     {
@@ -72,6 +80,7 @@ public class PlayerLinks
             .ToList();
 
         var ids = page.Take(PageSize).ToList();
+        var owned = _db.MatchOwners.Where(o => o.UserId == userId && ids.Contains(o.GameMatchId)).Select(o => o.GameMatchId).ToHashSet();
         var matches = _db.Matches.AsNoTracking().Include(m => m.Players)
             .Where(m => ids.Contains(m.Id))
             .ToDictionary(m => m.Id);
@@ -82,11 +91,11 @@ public class PlayerLinks
         return new MyMatchesDto
         {
             HasMore = page.Count > PageSize,
-            Matches = ids.Select(id => ToDto(matches[id], players.TryGetValue(id, out var playerId) ? playerId : null)).ToList()
+            Matches = ids.Select(id => ToDto(matches[id], players.TryGetValue(id, out var playerId) ? playerId : null, owned.Contains(id))).ToList()
         };
     }
 
-    private static MyMatchDto ToDto(GameMatch match, Guid? playerId)
+    private static MyMatchDto ToDto(GameMatch match, Guid? playerId, bool isOwner)
     {
         match.Players.Sort((a, b) => a.Id.CompareTo(b.Id));
         var me = match.Players.FirstOrDefault(p => p.Id == playerId);
@@ -97,6 +106,7 @@ public class PlayerLinks
             GameName = match.GameName,
             CreatedAt = match.CreatedAt,
             IsFinished = match.IsFinished,
+            IsOwner = isOwner,
             PlayerName = me?.Name,
             Score = me?.Score,
             PlayerCount = match.Players.Count,

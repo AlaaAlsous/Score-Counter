@@ -16,7 +16,7 @@ public static class MatchLinkEndpoints
             return Results.Ok(links.GetLinks(id, UserId(principal)));
         });
 
-        app.MapGroup("/api/match/{id}").RequireAuthorization().RequireMatchEditor().MapPost("/join", async (string id, ClaimsPrincipal principal, MatchStore store, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
+        app.MapGroup("/api/match/{id}").RequireAuthorization().RequireMatchEditor().RequireFreeStorage().MapPost("/join", async (string id, ClaimsPrincipal principal, MatchStore store, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
         {
             var userName = principal.Identity!.Name!;
             if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");
@@ -40,7 +40,7 @@ public static class MatchLinkEndpoints
             return Results.Ok(player);
         });
 
-        group.MapPost("/player/{playerId:guid}/claim", async (string id, Guid playerId, ClaimsPrincipal principal, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
+        group.MapGroup("").RequireFreeStorage().MapPost("/player/{playerId:guid}/claim", async (string id, Guid playerId, ClaimsPrincipal principal, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
         {
             if (!links.TryLink(id, playerId, UserId(principal)))
                 return Results.Conflict("The player is already taken, or you are already in this match.");

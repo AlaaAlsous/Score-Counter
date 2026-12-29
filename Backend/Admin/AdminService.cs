@@ -17,40 +17,78 @@ public class AdminService
     private readonly AppDbContext _db;
     private readonly Registration _registration;
     private readonly AccountRemoval _removal;
+    private readonly Storage _storage;
 
-    public AdminService(AppDbContext db, Registration registration, AccountRemoval removal)
+    public AdminService(AppDbContext db, Registration registration, AccountRemoval removal, Storage storage)
     {
         _db = db;
         _registration = registration;
         _removal = removal;
+        _storage = storage;
     }
 
     public async Task<AdminStatus> GetStatus()
     {
         var newSince = DateTime.UtcNow - NewAccountPeriod;
+        var use = await _storage.GetUse();
         return new AdminStatus(
-            new AdminSettings(await _registration.GetMode()),
+            await GetSettings(),
             new AdminUsage(
                 await _db.Users.CountAsync(),
                 await _db.Users.CountAsync(u => u.CreatedAt >= newSince),
+                use.Total,
+                use.PerUser.Values.DefaultIfEmpty().Max(),
                 await _db.Matches.CountAsync()));
     }
 
+    // Saves all of the changes, or none of them.
     public async Task<(AdminSettings? Settings, string? Error)> ChangeSettings(JsonElement changes)
     {
         if (changes.ValueKind != JsonValueKind.Object) return (null, InvalidError);
 
         string? mode = null;
+        long? perUser = null;
+        long? total = null;
         foreach (var change in changes.EnumerateObject())
         {
-            if (change.Name != "registration") return (null, UnsupportedError);
-            if (change.Value.ValueKind != JsonValueKind.String || !RegistrationMode.IsValid(change.Value.GetString()))
-                return (null, InvalidError);
-            mode = change.Value.GetString();
+            var value = change.Value;
+            switch (change.Name)
+            {
+                case "registration":
+                    if (value.ValueKind != JsonValueKind.String || !RegistrationMode.IsValid(value.GetString())) return (null, InvalidError);
+                    mode = value.GetString();
+                    break;
+                case "storagePerUserBytes" or "storageTotalBytes":
+                    if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt64(out var bytes) || bytes <= 0) return (null, InvalidError);
+                    if (change.Name == "storagePerUserBytes") perUser = bytes;
+                    else total = bytes;
+                    break;
+                default:
+                    return (null, UnsupportedError);
+            }
         }
 
-        if (mode is not null) await _registration.SetMode(mode);
-        return (new AdminSettings(await _registration.GetMode()), null);
+        var limits = await _storage.GetLimits();
+        var changesLimits = perUser is not null || total is not null;
+        perUser ??= limits.PerUserBytes;
+        total ??= limits.TotalBytes;
+        if (changesLimits && perUser > total) return (null, InvalidError);
+
+        await _db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        {
+            _db.ChangeTracker.Clear();
+            await using var transaction = await _db.Database.BeginTransactionAsync();
+            if (mode is not null) await _registration.SetMode(mode);
+            if (changesLimits) await _storage.SetLimits(perUser.Value, total.Value);
+            await transaction.CommitAsync();
+        });
+        return (await GetSettings(), null);
+    }
+
+    private async Task<AdminSettings> GetSettings()
+    {
+        var limits = await _storage.GetLimits();
+        return new AdminSettings(await _registration.GetMode(), limits.PerUserBytes, limits.TotalBytes);
     }
 
     public Task<List<AdminInvite>> GetInvites() =>
@@ -91,11 +129,14 @@ public class AdminService
 
     public Task DeleteInvite(Guid id) => _db.Invites.Where(i => i.Id == id).ExecuteDeleteAsync();
 
-    public Task<List<AdminAccount>> GetAccounts() =>
-        _db.Users
+    public async Task<List<AdminAccount>> GetAccounts()
+    {
+        var use = await _storage.GetUse();
+        return await _db.Users
             .OrderByDescending(u => u.CreatedAt).ThenByDescending(u => u.Id)
-            .Select(u => new AdminAccount(u.Id, u.Email!, u.CreatedAt, null))
+            .Select(u => new AdminAccount(u.Id, u.Email!, u.CreatedAt, use.UsedBy(u.Id)))
             .ToListAsync();
+    }
 
     public Task DeleteAccount(string id) => _removal.Delete(id);
 }

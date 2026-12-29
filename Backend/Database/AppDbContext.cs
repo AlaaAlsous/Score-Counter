@@ -19,6 +19,7 @@ public class AppDbContext : IdentityUserContext<AppUser>, IDataProtectionKeyCont
     public DbSet<MatchOwner> MatchOwners { get; set; }
     public DbSet<MatchRound> MatchRounds { get; set; }
     public DbSet<AppSettings> AppSettings { get; set; }
+    public DbSet<StorageLimits> StorageLimits { get; set; }
     public DbSet<Invite> Invites { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
@@ -29,6 +30,8 @@ public class AppDbContext : IdentityUserContext<AppUser>, IDataProtectionKeyCont
         modelBuilder.Entity<AppUser>().HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();
 
         modelBuilder.Entity<AppSettings>().Property(s => s.Id).ValueGeneratedNever();
+
+        modelBuilder.Entity<StorageLimits>().Property(l => l.Id).ValueGeneratedNever();
 
         modelBuilder.Entity<Invite>(invite =>
         {

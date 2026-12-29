@@ -1,8 +1,10 @@
 using System.Net.Mail;
 using System.Text.RegularExpressions;
 using Backend.Database;
+using Backend.Hubs;
 using Backend.Services;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Shared;
 
@@ -138,6 +140,23 @@ public static class AccountEndpoints
         {
             http.Response.Headers.CacheControl = "no-store";
             return Results.Ok(links.GetMatches(users.GetUserId(http.User)!, skip ?? 0));
+        }).RequireAuthorization();
+
+        account.MapDelete("/matches/{id}", async (string id, HttpContext http, UserManager<AppUser> users, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
+        {
+            if (!await links.RemoveFromMyMatches(id, users.GetUserId(http.User)!)) return Results.NotFound("The match is not in My matches.");
+            await hub.Clients.Group(id).SendAsync("PlayerLinksChanged");
+            return Results.NoContent();
+        }).RequireAuthorization();
+
+        limited.MapGet("/storage", async (HttpContext http, UserManager<AppUser> users, Storage storage) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(new StorageDto
+            {
+                UsedBytes = (await storage.GetUse()).UsedBy(users.GetUserId(http.User)!),
+                LimitBytes = (await storage.GetLimits()).PerUserBytes
+            });
         }).RequireAuthorization();
     }
 

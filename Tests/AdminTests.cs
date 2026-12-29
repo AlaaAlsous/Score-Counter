@@ -80,13 +80,24 @@ public class AdminTests : IDisposable
 
         var status = await _admin.GetFromJsonAsync<JsonElement>("status");
 
-        Assert.Equal("""{"settings":{"registration":"open"},"usage":{"accounts":1,"newAccounts":1,"matches":1}}""", status.GetRawText());
+        Assert.Equal("""{"registration":"open","storagePerUserBytes":52428800,"storageTotalBytes":5368709120}""", status.GetProperty("settings").GetRawText());
+        var usage = status.GetProperty("usage");
+        Assert.Equal(["accounts", "newAccounts", "storageBytes", "largestUserBytes", "matches"], usage.EnumerateObject().Select(p => p.Name));
+        Assert.Equal((1, 1, 1), (usage.GetProperty("accounts").GetInt32(), usage.GetProperty("newAccounts").GetInt32(), usage.GetProperty("matches").GetInt32()));
+        Assert.InRange(usage.GetProperty("storageBytes").GetInt64(), 100, 400);
+        Assert.Equal(0, usage.GetProperty("largestUserBytes").GetInt64());
     }
 
     [Theory]
     [InlineData("""{"registration":"sometimes"}""", "invalid_request")]
     [InlineData("""{"registration":null}""", "invalid_request")]
     [InlineData("""{"registration":"closed","aiPerUser":5}""", "unsupported")]
+    [InlineData("""{"registration":"closed","storagePerUserBytes":0}""", "invalid_request")]
+    [InlineData("""{"registration":"closed","storagePerUserBytes":1.5}""", "invalid_request")]
+    [InlineData("""{"registration":"closed","storageTotalBytes":"5"}""", "invalid_request")]
+    [InlineData("""{"registration":"closed","storageTotalBytes":99999999999999999999}""", "invalid_request")]
+    [InlineData("""{"registration":"closed","storagePerUserBytes":5368709121}""", "invalid_request")]
+    [InlineData("""{"registration":"closed","storageTotalBytes":52428799}""", "invalid_request")]
     [InlineData("[]", "invalid_request")]
     [InlineData("not json", "invalid_request")]
     public async Task Settings_RefusesInvalidChangesAndSavesNothing(string body, string error)
@@ -178,7 +189,7 @@ public class AdminTests : IDisposable
         Assert.Equal(["bosse@example.com", "anna@example.com"], accounts.Select(a => a.GetProperty("name").GetString()!));
         Assert.Equal(["id", "name", "createdAt", "storageBytes"], accounts[0].EnumerateObject().Select(p => p.Name));
         Assert.EndsWith("Z", accounts[0].GetProperty("createdAt").GetString());
-        Assert.Equal(JsonValueKind.Null, accounts[0].GetProperty("storageBytes").ValueKind);
+        Assert.Equal(0, accounts[0].GetProperty("storageBytes").GetInt64());
     }
 
     [Fact]

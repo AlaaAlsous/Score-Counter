@@ -49,6 +49,12 @@ public class AccountDto
     public string UserName { get; set; } = string.Empty;
 }
 
+public class StorageDto
+{
+    public long UsedBytes { get; set; }
+    public long LimitBytes { get; set; }
+}
+
 public class SessionDto
 {
     public AccountDto? Account { get; set; }

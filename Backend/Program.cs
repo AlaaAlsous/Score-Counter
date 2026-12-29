@@ -28,6 +28,8 @@ builder.Services.AddCors(options =>
 builder.Services.AddScoped<MatchStore>();
 builder.Services.AddScoped<PlayerLinks>();
 builder.Services.AddScoped<Registration>();
+builder.Services.AddSingleton<StorageMeter>();
+builder.Services.AddScoped<Storage>();
 builder.Services.AddScoped<AccountRemoval>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddHostedService<AdminApi>();
