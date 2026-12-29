@@ -1,0 +1,25 @@
+@inject IJSRuntime JS
+
+<div class="theme-picker">
+    <div class="theme-options" role="group" aria-label="Theme">
+        @foreach (var (theme, label, icon) in Themes)
+        {
+            <button type="button" aria-pressed="@(_theme == theme ? "true" : "false")" @onclick="() => Choose(theme)"><Icon Name="@icon" />@label</button>
+        }
+    </div>
+</div>
+
+@code {
+    private static readonly (string Theme, string Label, string Icon)[] Themes =
+        [("system", "System", "monitor"), ("light", "Light", "sun"), ("dark", "Dark", "moon")];
+
+    private string? _theme;
+
+    protected override async Task OnInitializedAsync() => _theme = await JS.InvokeAsync<string>("getTheme");
+
+    private async Task Choose(string theme)
+    {
+        await JS.InvokeVoidAsync("setTheme", theme);
+        _theme = theme;
+    }
+}

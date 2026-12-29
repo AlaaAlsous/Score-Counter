@@ -1,0 +1,119 @@
+.account-page {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.25rem;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.profile,
+.appearance {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 1rem 1.25rem;
+  padding: 1.25rem 1.5rem;
+}
+
+.avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.profile-text,
+.appearance-text {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.profile h1,
+.appearance h2 {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.profile h1 {
+  font-size: 1.35rem;
+}
+
+.appearance h2 {
+  font-size: 1.1rem;
+}
+
+.profile p,
+.appearance p {
+  margin: 0.1rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.925rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.profile .alert {
+  flex: 1 0 100%;
+  margin: 0;
+}
+
+.appearance ::deep .theme-picker {
+  flex: 0 1 22rem;
+}
+
+.delete-account {
+  border-color: var(--danger-border);
+}
+
+.delete-account h2 {
+  color: var(--danger);
+}
+
+.delete-account p {
+  color: var(--text-muted);
+  font-size: 0.925rem;
+}
+
+@media (max-width: 800px) {
+  .account-page {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .profile,
+  .appearance {
+    padding: 1.1rem;
+  }
+
+  .profile-text {
+    flex-basis: 9rem;
+  }
+
+  .profile-actions {
+    flex: 1 0 100%;
+  }
+
+  .profile-actions .btn {
+    flex: 1;
+  }
+
+  .appearance ::deep .theme-picker {
+    flex: 1 0 100%;
+  }
+}

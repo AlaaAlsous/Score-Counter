@@ -1,4 +1,5 @@
 @page "/account"
+@using System.Globalization
 @using System.Net
 @using Frontend.Services
 @using Shared
@@ -10,67 +11,77 @@
 
 @if (Session.Account is { } account)
 {
-    <div class="card account-card">
-        <div class="card-header">
-            <h1>@account.UserName</h1>
-        </div>
-        <div class="card-body">
-            <p class="account-email">@account.Email</p>
-            <div class="account-actions">
-                <a class="btn btn-primary" href="/my-matches">My Matches</a>
+    <div class="account-page">
+        <section class="card profile">
+            <span class="avatar" aria-hidden="true">@StringInfo.GetNextTextElement(account.UserName).ToUpper()</span>
+            <div class="profile-text">
+                <h1>@account.UserName</h1>
+                <p>@account.Email</p>
+            </div>
+            <div class="profile-actions">
+                <a class="btn btn-primary" href="/my-matches"><Icon Name="trophy" />My matches</a>
                 <button type="button" class="btn btn-outline" @onclick="Logout">Log out</button>
             </div>
             @if (_logoutError is not null)
             {
                 <div class="alert alert-danger" role="alert">@_logoutError</div>
             }
-        </div>
-    </div>
+        </section>
 
-    <div class="card account-card">
-        <div class="card-header">
-            <h2>Change password</h2>
-        </div>
-        <div class="card-body">
-            <form class="account-form" @onsubmit="ChangePassword">
-                <input type="email" autocomplete="username" value="@account.Email" readonly hidden />
-                <label for="currentPassword">Current password</label>
-                <input id="currentPassword" class="form-input" type="password" autocomplete="current-password" required maxlength="@AccountLimits.PasswordMaxLength" @bind="_password.CurrentPassword" />
-                <label for="newPassword">New password</label>
-                <input id="newPassword" class="form-input" type="password" autocomplete="new-password" required minlength="@AccountLimits.PasswordMinLength" maxlength="@AccountLimits.PasswordMaxLength" @bind="_password.NewPassword" />
+        <section class="card appearance">
+            <div class="appearance-text">
+                <h2>Theme</h2>
+                <p>Saved in this browser. System follows your device.</p>
+            </div>
+            <ThemePicker />
+        </section>
 
-                @if (_passwordError is not null)
-                {
-                    <div class="alert alert-danger" role="alert">@_passwordError</div>
-                }
-                else if (_isPasswordChanged)
-                {
-                    <div class="alert alert-success" role="status">Your password has been changed. Other devices are logged out.</div>
-                }
+        <section class="card">
+            <div class="card-header">
+                <h2>Change password</h2>
+            </div>
+            <div class="card-body">
+                <form class="account-form" @onsubmit="ChangePassword">
+                    <input type="email" autocomplete="username" value="@account.Email" readonly hidden />
+                    <label for="currentPassword">Current password</label>
+                    <input id="currentPassword" class="form-input" type="password" autocomplete="current-password" required maxlength="@AccountLimits.PasswordMaxLength" @bind="_password.CurrentPassword" />
+                    <label for="newPassword">New password</label>
+                    <input id="newPassword" class="form-input" type="password" autocomplete="new-password" required minlength="@AccountLimits.PasswordMinLength" maxlength="@AccountLimits.PasswordMaxLength" @bind="_password.NewPassword" aria-describedby="newPasswordHint" />
+                    <p id="newPasswordHint" class="form-hint">At least @AccountLimits.PasswordMinLength characters. Your other devices are logged out.</p>
 
-                <button type="submit" class="btn btn-primary" disabled="@_isBusy">Change password</button>
-            </form>
-        </div>
-    </div>
+                    @if (_passwordError is not null)
+                    {
+                        <div class="alert alert-danger" role="alert">@_passwordError</div>
+                    }
+                    else if (_isPasswordChanged)
+                    {
+                        <div class="alert alert-success" role="status">Your password has been changed.</div>
+                    }
 
-    <div class="card account-card">
-        <div class="card-header">
-            <h2>Delete account</h2>
-        </div>
-        <div class="card-body">
-            <p>Your account and your match history are deleted. The matches stay for the other players, with your player name.</p>
-            <form class="account-form" @onsubmit="() => _isConfirmingDelete = true">
-                <label for="deletePassword">Password</label>
-                <input id="deletePassword" class="form-input" type="password" autocomplete="off" required maxlength="@AccountLimits.PasswordMaxLength" @bind="_deletePassword" />
+                    <button type="submit" class="btn btn-primary" disabled="@_isBusy">Change password</button>
+                </form>
+            </div>
+        </section>
 
-                @if (_deleteError is not null)
-                {
-                    <div class="alert alert-danger" role="alert">@_deleteError</div>
-                }
+        <section class="card delete-account">
+            <div class="card-header">
+                <h2>Delete account</h2>
+            </div>
+            <div class="card-body">
+                <p>Your account and your match history are deleted. The matches stay for the other players, with your player name.</p>
+                <form class="account-form" @onsubmit="() => _isConfirmingDelete = true">
+                    <label for="deletePassword">Password</label>
+                    <input id="deletePassword" class="form-input" type="password" autocomplete="off" required maxlength="@AccountLimits.PasswordMaxLength" @bind="_deletePassword" />
 
-                <button type="submit" class="btn btn-danger" disabled="@_isBusy">Delete account</button>
-            </form>
-        </div>
+                    @if (_deleteError is not null)
+                    {
+                        <div class="alert alert-danger" role="alert">@_deleteError</div>
+                    }
+
+                    <button type="submit" class="btn btn-danger" disabled="@_isBusy">Delete account</button>
+                </form>
+            </div>
+        </section>
     </div>
 }
 

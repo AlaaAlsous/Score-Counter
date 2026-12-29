@@ -1,6 +1,5 @@
 ﻿@using Frontend.Services
 @implements IDisposable
-@inject IJSRuntime JS
 @inject Session Session
 
 <div class="top-row">
@@ -25,22 +24,24 @@
         }
         <NavLink class="nav-link" href="/about"><Icon Name="info" />About</NavLink>
     </nav>
-    <button type="button" class="theme-toggle" @onclick="ToggleTheme">
-        <Icon Name="@(_isDark ? "sun" : "moon")" />@(_isDark ? "Light mode" : "Dark mode")
-    </button>
+    @if (_isSessionLoaded && !Session.IsLoggedIn)
+    {
+        <div @onclick:stopPropagation="true">
+            <ThemePicker />
+        </div>
+    }
 </div>
 
 @code {
     private bool collapseNavMenu = true;
-    private bool _isDark = false;
+    private bool _isSessionLoaded;
 
     private string? NavMenuCssClass => collapseNavMenu ? "nav-collapsed" : null;
 
     protected override async Task OnInitializedAsync()
     {
-        var theme = await JS.InvokeAsync<string>("getCurrentTheme");
-        _isDark = theme == "dark";
         await Session.EnsureLoaded();
+        _isSessionLoaded = true;
     }
 
     protected override void OnInitialized()
@@ -56,11 +57,5 @@
     private void ToggleNavMenu()
     {
         collapseNavMenu = !collapseNavMenu;
-    }
-
-    private async Task ToggleTheme()
-    {
-        await JS.InvokeVoidAsync("toggleTheme");
-        _isDark = !_isDark;
     }
 }
