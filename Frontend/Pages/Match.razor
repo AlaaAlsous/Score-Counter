@@ -58,6 +58,11 @@ else
             </div>
         </header>
 
+        @if (_match.OnlyOwnerEdits)
+        {
+            <div class="alert alert-info mode-rules">@(_match.CanEdit ? "Only you can change this match. Others can follow it live." : "You can follow this match live. Only the person who created it can change it.")</div>
+        }
+
         @if (IsLeekhaMode)
         {
             <div class="alert alert-info mode-rules">
@@ -67,7 +72,7 @@ else
                 A player who reaches <strong>101</strong> loses. With teams, the whole team loses.
             </div>
         }
-        else if (Is41Mode && !_match.IsFinished)
+        else if (Is41Mode && CanEdit)
         {
             <div class="alert alert-info mode-rules">Choose a number, then press + or −. Use the box for any other amount.</div>
         }
@@ -79,7 +84,7 @@ else
                     Teams
                     <input type="checkbox" role="switch"
                            checked="@(TwoTeamMode)"
-                           disabled="@_match.IsFinished"
+                           disabled="@(!CanEdit)"
                            @onchange="e => ToggleTwoTeamMode(e)" />
                 </label>
             </div>
@@ -114,7 +119,7 @@ else
                             <li class="player-row" @key="player.Id">
                                 <div class="player-info">
                                     <input value="@(_editingPlayerId == player.Id ? _editingName : player.Name)"
-                                           readonly="@_match.IsFinished"
+                                           readonly="@(!CanEdit)"
                                            class="player-name-input"
                                            aria-label="Player name"
                                            maxlength="@MatchLimits.PlayerNameLength"
@@ -122,7 +127,7 @@ else
                                            @onchange="e => ConfirmEditName(player)" />
                                     @if (TwoTeamMode)
                                     {
-                                        if (!_match.IsFinished)
+                                        if (CanEdit)
                                         {
                                             <select class="team-select team-color-@((TeamNumber(player) - 1) % 4)"
                                                     value="@TeamNumber(player)"
@@ -161,7 +166,7 @@ else
                                         <span class="tag tag-lost">Lost</span>
                                     }
                                 </div>
-                                @if (!_match.IsFinished)
+                                @if (CanEdit)
                                 {
                                     <div class="player-controls">
                                         @if (Is41Mode)
@@ -236,7 +241,7 @@ else
                     </ul>
                 }
 
-                @if (!_match.PlayersLocked && !_match.IsFinished)
+                @if (!_match.PlayersLocked && CanEdit)
                 {
                     <div class="add-player">
                         <div class="add-player-row">
@@ -253,17 +258,20 @@ else
         </section>
 
         <div class="actions-row">
-            @if (!_match.IsFinished)
+            @if (CanEdit)
             {
                 <button type="button" class="btn btn-primary" @onclick="ShowFinishConfirm"><Icon Name="flag" />End match</button>
             }
-            else
+            else if (_match.IsFinished)
             {
                 <button type="button" class="btn btn-primary" @onclick="ShowResults"><Icon Name="trophy" />Show results</button>
             }
 
-            <button type="button" class="btn btn-outline" @onclick="ResetMatch"><Icon Name="rotate-ccw" />Reset match</button>
-            <button type="button" class="btn btn-outline" @onclick="CloneMatch"><Icon Name="copy" />Clone match</button>
+            @if (_match.CanEdit)
+            {
+                <button type="button" class="btn btn-outline" @onclick="ResetMatch"><Icon Name="rotate-ccw" />Reset match</button>
+                <button type="button" class="btn btn-outline" @onclick="CloneMatch"><Icon Name="copy" />Clone match</button>
+            }
         </div>
 
         @if (!Session.IsLoggedIn)
@@ -276,7 +284,7 @@ else
             <section>
                 <div class="section-row">
                     <h2>Score history</h2>
-                    @if (!_match.IsFinished)
+                    @if (CanEdit)
                     {
                         var last = _scoreHistory[0];
                         <button type="button" class="btn btn-outline btn-sm undo-btn" disabled="@_isUndoing" @onclick="() => UndoScore(last)">
@@ -474,8 +482,11 @@ else
             }
 
             <div class="actions-row">
-                <button type="button" class="btn btn-primary" @onclick="ResetMatch"><Icon Name="rotate-ccw" />Play again</button>
-                <button type="button" class="btn btn-outline" @onclick="CloneMatch"><Icon Name="copy" />Clone match</button>
+                @if (_match.CanEdit)
+                {
+                    <button type="button" class="btn btn-primary" @onclick="ResetMatch"><Icon Name="rotate-ccw" />Play again</button>
+                    <button type="button" class="btn btn-outline" @onclick="CloneMatch"><Icon Name="copy" />Clone match</button>
+                }
                 <button type="button" class="btn btn-outline" @onclick="CloseResults">Close</button>
             </div>
         </div>
@@ -512,6 +523,8 @@ else
     private Dictionary<Guid, int> _customScoreAmounts = new();
     private List<ScoreEntry> _scoreHistory = new();
     private MatchLinksDto? _links;
+
+    private bool CanEdit => _match is { IsFinished: false, CanEdit: true };
     private bool _isLinking;
 
     private readonly int[] _41Values = [2, 3, 4, 10, 12, 14, 27];

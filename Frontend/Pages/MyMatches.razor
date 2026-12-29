@@ -38,7 +38,7 @@
                         <span class="my-match-text">
                             <span class="my-match-name">@match.GameName</span>
                             <span class="my-match-info">@match.CreatedAt.ToLocalTime().ToString("d MMM yyyy HH:mm") · @match.PlayerCount @(match.PlayerCount == 1 ? "player" : "players")</span>
-                            <span class="my-match-info">@(match.IsFinished ? match.Outcome : $"You play as {match.PlayerName}")</span>
+                            <span class="my-match-info">@(match.IsFinished ? match.Outcome : match.PlayerName is null ? "You created this match" : $"You play as {match.PlayerName}")</span>
                         </span>
                         <span class="my-match-side">
                             <span class="my-match-score">@match.Score</span>

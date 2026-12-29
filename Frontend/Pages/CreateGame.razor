@@ -113,6 +113,18 @@
             </label>
         }
 
+        @if (Session.IsLoggedIn)
+        {
+            <label class="checkbox-label">
+                <input type="checkbox" @bind="_onlyOwnerEdits" />
+                Only I can change this match. Others can follow it live.
+            </label>
+        }
+        else
+        {
+            <p class="form-hint">Anyone with the link can change the match. <a href="/login">Log in</a> to choose that only you can.</p>
+        }
+
         <div class="field">
             <button type="button" class="btn btn-primary" @onclick="CreateNewGame" disabled="@(CardGame is not null && _playerNames.Count != 4)">Create match</button>
             @if (CardGame is not null && _playerNames.Count != 4)
@@ -145,6 +157,7 @@
     readonly List<string> _playerNames = [];
     int _maxPlayers = 4;
     bool _playersLocked;
+    bool _onlyOwnerEdits;
     int? _maxScore;
     string? _myPlayerName;
     private bool _showErrorPopup = false;
@@ -303,7 +316,8 @@
             StartScore = _startScore,
             MaxScore = _maxScore,
             PlayerNames = _playerNames,
-            MyPlayerName = _myPlayerName
+            MyPlayerName = _myPlayerName,
+            OnlyOwnerEdits = _onlyOwnerEdits && Session.IsLoggedIn
         };
 
         var response = await Http.PostAsJsonAsync("api/match", game);

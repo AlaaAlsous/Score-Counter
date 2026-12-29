@@ -78,6 +78,7 @@ Systemet låter användare:
 - Matcher kopplas aldrig automatiskt efter namn
 - My Matches visar alla kopplade matcher med poäng och resultat, på alla enheter
 - Klonade och återställda matcher behåller kopplingen
+- Den som är inloggad kan skapa en skyddad match som bara hen kan ändra. Andra med länken kan följa den live. Raderas kontot blir matchen öppen för ändringar igen
 - Glömt lösenord via e-post, byta lösenord och radera kontot
 - Nya konton kan vara öppna, kräva inbjudningskod eller vara stängda (styrs från App Admin)
 
@@ -112,7 +113,7 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
 - Högst 500 nya matcher per dag för varje konto. Gäster räknas per IP-adress. Reset och Clone räknas också
 - Högst 600 ändringar i matcher per minut från samma IP-adress
 - Räkningen börjar om när servern startas om
-- Matcher där ingen med konto är med tas bort efter 90 dagar utan nya poäng. Det sker en gång per dygn
+- Matcher där ingen med konto är med, och som inte är skyddade, tas bort efter 90 dagar utan nya poäng. Det sker en gång per dygn
 
 ### Poängsystem
 
