@@ -17,6 +17,8 @@
   --warning: #92400e;
   --warning-bg: #fffbeb;
   --warning-border: #fde68a;
+  --warning-solid: #d97706;
+  --track-bg: #e5e7eb;
   --body-bg: #f6f7f9;
   --card-bg: #ffffff;
   --subtle-bg: #f3f4f6;
@@ -50,6 +52,7 @@
   --warning: #fcd34d;
   --warning-bg: #35290f;
   --warning-border: #6b5118;
+  --track-bg: #343d4e;
   --body-bg: #0f131a;
   --card-bg: #181d27;
   --subtle-bg: #212734;
@@ -715,6 +718,30 @@ table tbody tr:last-child td {
   *::after {
     transition-duration: 0.01ms !important;
   }
+}
+
+.team-color-0 {
+  --team-bg: var(--primary-light);
+  --team-border: var(--primary-border);
+  --team-color: var(--primary);
+}
+
+.team-color-1 {
+  --team-bg: var(--success-bg);
+  --team-border: var(--success-border);
+  --team-color: var(--success);
+}
+
+.team-color-2 {
+  --team-bg: var(--warning-bg);
+  --team-border: var(--warning-border);
+  --team-color: var(--warning);
+}
+
+.team-color-3 {
+  --team-bg: var(--danger-bg);
+  --team-border: var(--danger-border);
+  --team-color: var(--danger);
 }
 
 .card-inline-img {

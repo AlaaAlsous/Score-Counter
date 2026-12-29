@@ -1,0 +1,27 @@
+.leekha-bar {
+  --bar-color: var(--primary-solid);
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--track-bg);
+}
+
+.leekha-bar.close {
+  --bar-color: var(--warning-solid);
+}
+
+.leekha-bar.lost {
+  --bar-color: var(--danger-solid);
+}
+
+.leekha-bar span {
+  background: var(--bar-color);
+  transition: width 0.3s ease;
+}
+
+.leekha-bar .new {
+  opacity: 0.5;
+}

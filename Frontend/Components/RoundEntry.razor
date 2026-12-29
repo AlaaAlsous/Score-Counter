@@ -5,7 +5,22 @@
 <section class="card round" aria-labelledby="round-title">
     <div class="round-header">
         <h2 id="round-title">Round @Number</h2>
-        <span class="round-total @(IsTotalWrong ? "wrong" : "")">@TotalText</span>
+        @if (IsLeekha)
+        {
+            <span class="hearts-left" role="img" aria-label="Hearts left: @HeartsLeft">
+                <span class="heart-row" aria-hidden="true">
+                    @for (var i = 0; i < CardGames.Hearts; i++)
+                    {
+                        <img class="@(i < HeartsLeft ? "" : "given")" src="images/cards/heart.svg" alt="" width="12" height="12" />
+                    }
+                </span>
+                <span class="round-total">@HeartsLeft left</span>
+            </span>
+        }
+        else
+        {
+            <span class="round-total @(IsTotalWrong ? "wrong" : "")">Bids: @BidTotal of @CardGames.Tricks tricks</span>
+        }
     </div>
 
     <ul>
@@ -13,7 +28,7 @@
         {
             var entry = Entry(player.Id);
             var points = CardGames.Points(Match, entry);
-            <li @key="player.Id">
+            <li @key="player.Id" class="@TeamClass(player)">
                 <div class="round-player">
                     <span class="round-who">
                         <span class="round-name" title="@player.Name">@player.Name</span>
@@ -24,6 +39,10 @@
                     </span>
                     <span class="round-points @(IsLeekha || points < 0 ? "minus" : "")">@PointsText(entry, points)</span>
                     <span class="round-score" title="Score now">@player.Score</span>
+                    @if (IsLeekha)
+                    {
+                        <LeekhaBar Score="player.Score" Points="points" />
+                    }
                 </div>
                 @if (IsLeekha)
                 {
@@ -66,12 +85,9 @@
     </ul>
 
     <div class="round-footer">
-        <button type="button" class="btn btn-primary btn-sm" disabled="@(Hint is not null || IsSaving)" @onclick="Save">Save round</button>
+        <p role="status">@(Hint ?? "Ready to save.")</p>
+        <button type="button" class="btn btn-primary btn-sm save-round" disabled="@(Hint is not null || IsSaving)" @onclick="Save">Save round</button>
         <button type="button" class="btn btn-outline btn-sm" disabled="@IsSaving" @onclick="Clear">Clear</button>
-        @if (Hint is { } hint)
-        {
-            <p>@hint</p>
-        }
     </div>
 </section>
 
@@ -92,11 +108,26 @@
     private int HeartsLeft => CardGames.Hearts - _entries.Sum(e => e.Hearts);
     private bool AllHaveBid => Match.Players.All(p => Entry(p.Id).Bid > 0);
     private bool IsTotalWrong => !IsLeekha && AllHaveBid && BidTotal < CardGames.MinBidTotal;
-    private string TotalText => IsLeekha ? $"Hearts left: {HeartsLeft}" : $"Bids: {BidTotal} of {CardGames.Tricks} tricks";
 
-    private string? Hint =>
-        CardGames.Check(Match, Match.Players.Select(p => Entry(p.Id)).ToList())
+    private string? Hint => IsLeekha && Missing.Count > 0
+        ? $"Still to give out: {string.Join(", ", Missing)}."
+        : CardGames.Check(Match, Match.Players.Select(p => Entry(p.Id)).ToList())
         ?? (!IsLeekha && Match.Players.Any(p => !_answered.Contains(p.Id)) ? "After the round, choose Made or Missed for every player." : null);
+
+    private List<string> Missing
+    {
+        get
+        {
+            var missing = new List<string>();
+            if (!_entries.Any(e => e.HasQueen)) missing.Add("queen of spades");
+            if (!_entries.Any(e => e.HasTen)) missing.Add("10 of diamonds");
+            if (HeartsLeft > 0) missing.Add(HeartsLeft == 1 ? "1 heart" : $"{HeartsLeft} hearts");
+            return missing;
+        }
+    }
+
+    private string TeamClass(GamePlayer player) =>
+        Match.TwoTeamMode ? $"in-team team-color-{(MatchResults.TeamNumber(player) - 1) % 4}" : "";
 
     // The phone can close the page between the bids and the end of the round.
     protected override async Task OnInitializedAsync()

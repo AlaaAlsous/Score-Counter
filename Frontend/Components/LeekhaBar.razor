@@ -1,0 +1,22 @@
+@using Shared
+
+<div class="leekha-bar @Level" aria-hidden="true">
+    <span style="width: @(Percent(Score))%"></span>
+    <span class="new" style="width: @(Percent(Score + Points) - Percent(Score))%"></span>
+</div>
+
+@code {
+    private const int WarningScore = 75;
+
+    [Parameter] public int Score { get; set; }
+    [Parameter] public int Points { get; set; }
+
+    private string Level => (Score + Points) switch
+    {
+        >= CardGames.Leekha => "lost",
+        >= WarningScore => "close",
+        _ => ""
+    };
+
+    private static int Percent(int score) => Math.Clamp(score, 0, CardGames.Leekha) * 100 / CardGames.Leekha;
+}

@@ -114,7 +114,7 @@ else
                 </div>
             }
 
-            <div class="card" hidden="@(!ShowPlayers)">
+            <div class="card @(_match.PlayersLocked ? "players-locked" : "")" hidden="@(!ShowPlayers)">
                 @if (_match.Players.Count == 0)
                 {
                     <div class="empty-state">
@@ -171,19 +171,26 @@ else
                                     }
                                 </div>
                                 <div class="player-score">
-                                    <span class="score-display @(player.Score is > 9999 or < -999 ? "score-display-long" : "")">@player.Score</span>
-                                    @if (IsLeekhaMode && player.Score >= 101)
+                                    @if (IsLeekhaMode && player.Score >= CardGames.Leekha)
                                     {
                                         <span class="tag tag-lost">Lost</span>
                                     }
+                                    <span class="score-display @(player.Score is > 9999 or < -999 ? "score-display-long" : "")">@player.Score</span>
                                 </div>
                                 @if (IsCardGame && !(IsEnteringRounds && _isAdjusting))
                                 {
                                     <div class="player-controls">
                                         <div class="goal-41">
-                                            <div class="goal-41-track">
-                                                <div class="goal-41-bar @(player.Score < 0 || IsLeekhaMode ? "negative" : "")" style="width: @(Math.Min(_match.MaxScore!.Value, Math.Abs(player.Score)) * 100 / _match.MaxScore.Value)%"></div>
-                                            </div>
+                                            @if (IsLeekhaMode)
+                                            {
+                                                <LeekhaBar Score="player.Score" />
+                                            }
+                                            else
+                                            {
+                                                <div class="goal-41-track">
+                                                    <div class="goal-41-bar @(player.Score < 0 ? "negative" : "")" style="width: @(Math.Min(_match.MaxScore!.Value, Math.Abs(player.Score)) * 100 / _match.MaxScore.Value)%"></div>
+                                                </div>
+                                            }
                                             <span class="goal-41-text">@player.Score / @_match.MaxScore</span>
                                         </div>
                                     </div>
@@ -282,7 +289,7 @@ else
         <div class="actions-row">
             @if (CanEdit && !MatchResults.IsDecided(_match))
             {
-                <button type="button" class="btn btn-primary" @onclick="ShowFinishConfirm"><Icon Name="flag" />End match</button>
+                <button type="button" class="btn @(IsEnteringRounds ? "btn-outline" : "btn-primary")" @onclick="ShowFinishConfirm"><Icon Name="flag" />End match</button>
             }
             else if (_match.IsFinished)
             {
@@ -328,7 +335,7 @@ else
                                     @foreach (var player in Players)
                                     {
                                         var score = round.Scores.FirstOrDefault(s => s.PlayerId == player.Id);
-                                        <td class="@(score is null || score.Points == 0 ? "" : IsLeekhaMode || score.Points < 0 ? "history-minus" : "history-plus")">
+                                        <td class="@(score is null || score.Points == 0 ? "no-points" : IsLeekhaMode ? "" : score.Points < 0 ? "history-minus" : "history-plus")">
                                             @(IsLeekhaMode ? score?.Points.ToString() : score?.Points.ToString("+0;−0"))
                                             @if (Is41Mode && score is not null)
                                             {
@@ -336,13 +343,31 @@ else
                                             }
                                             else if (score is { HasQueen: true } or { HasTen: true })
                                             {
-                                                <small>@(score.HasQueen ? "♠Q" : "") @(score.HasTen ? "♦10" : "")</small>
+                                                <small class="taken-cards">
+                                                    @if (score.HasQueen)
+                                                    {
+                                                        <span>♠&#xFE0E;Q</span>
+                                                    }
+                                                    @if (score.HasTen)
+                                                    {
+                                                        <span class="ten">♦&#xFE0E;10</span>
+                                                    }
+                                                </small>
                                             }
                                         </td>
                                     }
                                 </tr>
                             }
                         </tbody>
+                        <tfoot>
+                            <tr>
+                                <td>Score</td>
+                                @foreach (var player in Players)
+                                {
+                                    <td>@player.Score</td>
+                                }
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             </section>
@@ -482,6 +507,7 @@ else
                         {
                             <span class="winner-label"><Icon Name="trophy" />@(result.IsDraw ? "Draw" : "Winner")</span>
                             <p class="winner-name">@string.Join(" & ", result.WinnerTeams.Select(t => $"Team {t}"))</p>
+                            <p class="winner-players">@string.Join(" & ", result.WinnerTeams.SelectMany(TeamPlayers).Select(p => p.Name))</p>
                             <p>@result.Message</p>
                         }
                         else
@@ -563,7 +589,7 @@ else
                                 {
                                     <td>Team @TeamNumber(player)</td>
                                 }
-                                <td class="result-score">@player.Score</td>
+                                <td class="result-score @(IsLeekhaMode && player.Score >= CardGames.Leekha ? "result-lost" : "")">@player.Score</td>
                             </tr>
                             prevScore = player.Score;
                         }
