@@ -77,6 +77,18 @@ public class MatchResultsTests
         Assert.Equal(forAnna, outcome.ResultFor(match.Players[0].Id));
     }
 
+    [Theory]
+    [InlineData(true, null, "Bo")]
+    [InlineData(false, null, "Anna")]
+    [InlineData(true, 101, "Anna")]
+    public void Ranking_PutsTheBestFirst(bool highScoreWins, int? maxScore, string first)
+    {
+        var match = Match(highScoreWins, ("Anna", 3, 1), ("Bo", 105, 1));
+        match.MaxScore = maxScore;
+
+        Assert.Equal(first, MatchResults.Ranking(match)[0].Name);
+    }
+
     [Fact]
     public void Outcome_WithoutAWinner_IsNotALoss()
     {
