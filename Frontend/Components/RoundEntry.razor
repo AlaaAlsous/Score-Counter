@@ -1,0 +1,169 @@
+@using System.Text.Json
+@using Shared
+@inject IJSRuntime JS
+
+<section class="card round" aria-labelledby="round-title">
+    <div class="round-header">
+        <h2 id="round-title">Round @Number</h2>
+        <span class="round-total @(IsTotalWrong ? "wrong" : "")">@TotalText</span>
+    </div>
+
+    <ul>
+        @foreach (var player in Match.Players)
+        {
+            var entry = Entry(player.Id);
+            var points = CardGames.Points(Match, entry);
+            <li @key="player.Id">
+                <div class="round-player">
+                    <span class="round-name">@player.Name</span>
+                    <span class="round-team">@(Match.TwoTeamMode ? $"Team {MatchResults.TeamNumber(player)} · " : "")has @player.Score</span>
+                    <span class="round-points">@PointsText(entry, points)</span>
+                </div>
+                @if (IsLeekha)
+                {
+                    <div class="round-cards">
+                        <button type="button" class="choice" aria-pressed="@Pressed(entry.HasQueen)" aria-label="@player.Name took the queen of spades" @onclick="() => TakeQueen(entry)">
+                            <img class="spade" src="images/cards/spade-q.svg" alt="" />+13
+                        </button>
+                        <button type="button" class="choice" aria-pressed="@Pressed(entry.HasTen)" aria-label="@player.Name took the 10 of diamonds" @onclick="() => TakeTen(entry)">
+                            <img src="images/cards/diamond.svg" alt="" />+10
+                        </button>
+                        <div class="hearts">
+                            <button type="button" class="choice" aria-label="One heart less for @player.Name" disabled="@(entry.Hearts == 0)" @onclick="() => AddHearts(entry, -1)">−</button>
+                            <span class="hearts-count"><img src="images/cards/heart.svg" alt="Hearts" />@entry.Hearts</span>
+                            <button type="button" class="choice" aria-label="One heart more for @player.Name" disabled="@(HeartsLeft <= 0)" @onclick="() => AddHearts(entry, 1)">+</button>
+                            <button type="button" class="choice" aria-label="The rest of the hearts to @player.Name" disabled="@(HeartsLeft <= 0)" @onclick="() => AddHearts(entry, HeartsLeft)">Rest</button>
+                        </div>
+                    </div>
+                }
+                else
+                {
+                    <div class="round-bids" role="group" aria-label="Bid for @player.Name">
+                        @foreach (var (bid, worth) in CardGames.BidPoints)
+                        {
+                            <button type="button" class="choice" aria-pressed="@Pressed(entry.Bid == bid)" @onclick="() => ChooseBid(entry, bid)">
+                                @bid
+                                @if (worth != bid)
+                                {
+                                    <small>@worth p</small>
+                                }
+                            </button>
+                        }
+                    </div>
+                    <div class="round-result" role="group" aria-label="Result for @player.Name">
+                        <button type="button" class="choice made" disabled="@(entry.Bid == 0)" aria-pressed="@Pressed(_answered.Contains(player.Id) && entry.Made)" @onclick="() => SetResult(entry, true)">Made it</button>
+                        <button type="button" class="choice missed" disabled="@(entry.Bid == 0)" aria-pressed="@Pressed(_answered.Contains(player.Id) && !entry.Made)" @onclick="() => SetResult(entry, false)">Missed</button>
+                    </div>
+                }
+            </li>
+        }
+    </ul>
+
+    <div class="round-footer">
+        @if (Hint is { } hint)
+        {
+            <p>@hint</p>
+        }
+        <button type="button" class="btn btn-primary" disabled="@(Hint is not null || IsSaving)" @onclick="Save">Save round</button>
+        <button type="button" class="btn btn-outline" disabled="@IsSaving" @onclick="Clear">Clear</button>
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public GameMatch Match { get; set; } = null!;
+    [Parameter] public int Number { get; set; }
+    [Parameter] public bool IsSaving { get; set; }
+    [Parameter] public EventCallback<List<RoundPlayerDto>> OnSave { get; set; }
+
+    private record Draft(int Number, List<RoundPlayerDto> Players, List<Guid> Answered);
+
+    private List<RoundPlayerDto> _entries = [];
+    private HashSet<Guid> _answered = [];
+
+    private bool IsLeekha => Match.MaxScore == CardGames.Leekha;
+    private string StorageKey => $"match_{Match.Id}_round";
+    private int BidTotal => _entries.Sum(e => e.Bid);
+    private int HeartsLeft => CardGames.Hearts - _entries.Sum(e => e.Hearts);
+    private bool AllHaveBid => Match.Players.All(p => Entry(p.Id).Bid > 0);
+    private bool IsTotalWrong => !IsLeekha && AllHaveBid && BidTotal < CardGames.MinBidTotal;
+    private string TotalText => IsLeekha ? $"Hearts left: {HeartsLeft}" : $"Bids: {BidTotal} of {CardGames.Tricks} tricks";
+
+    private string? Hint =>
+        CardGames.Check(Match, Match.Players.Select(p => Entry(p.Id)).ToList())
+        ?? (!IsLeekha && Match.Players.Any(p => !_answered.Contains(p.Id)) ? "After the round, choose Made it or Missed for every player." : null);
+
+    // The phone can close the page between the bids and the end of the round.
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var json = await JS.InvokeAsync<string?>("localStorage.getItem", StorageKey);
+            if (json is null || JsonSerializer.Deserialize<Draft>(json) is not { } draft || draft.Number != Number) return;
+            _entries = draft.Players;
+            _answered = draft.Answered.ToHashSet();
+        }
+        catch (JsonException)
+        {
+            await JS.InvokeVoidAsync("localStorage.removeItem", StorageKey);
+        }
+    }
+
+    private RoundPlayerDto Entry(Guid playerId)
+    {
+        var entry = _entries.FirstOrDefault(e => e.PlayerId == playerId);
+        if (entry is null)
+        {
+            entry = new RoundPlayerDto { PlayerId = playerId };
+            _entries.Add(entry);
+        }
+        return entry;
+    }
+
+    private string PointsText(RoundPlayerDto entry, int points) =>
+        IsLeekha ? $"{points} p" : _answered.Contains(entry.PlayerId) ? points.ToString("+0;−0") : "";
+
+    private static string Pressed(bool isPressed) => isPressed ? "true" : "false";
+
+    private Task ChooseBid(RoundPlayerDto entry, int bid)
+    {
+        entry.Bid = bid;
+        return SaveDraft();
+    }
+
+    private Task SetResult(RoundPlayerDto entry, bool made)
+    {
+        entry.Made = made;
+        _answered.Add(entry.PlayerId);
+        return SaveDraft();
+    }
+
+    private Task TakeQueen(RoundPlayerDto entry)
+    {
+        foreach (var other in _entries) other.HasQueen = other == entry;
+        return SaveDraft();
+    }
+
+    private Task TakeTen(RoundPlayerDto entry)
+    {
+        foreach (var other in _entries) other.HasTen = other == entry;
+        return SaveDraft();
+    }
+
+    private Task AddHearts(RoundPlayerDto entry, int count)
+    {
+        entry.Hearts += count;
+        return SaveDraft();
+    }
+
+    private Task Clear()
+    {
+        _entries.Clear();
+        _answered.Clear();
+        return SaveDraft();
+    }
+
+    private Task Save() => OnSave.InvokeAsync(Match.Players.Select(p => Entry(p.Id)).ToList());
+
+    private async Task SaveDraft() =>
+        await JS.InvokeVoidAsync("localStorage.setItem", StorageKey, JsonSerializer.Serialize(new Draft(Number, _entries, _answered.ToList())));
+}

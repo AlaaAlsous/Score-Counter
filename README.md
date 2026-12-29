@@ -85,10 +85,10 @@ Systemet låter användare:
 ### Spellägen
 
 - **Vanligt läge:** välj om högst eller lägst poäng vinner, med valfri målpoäng
-- **41-läge** (väljs under Game): kräver exakt 4 spelare; varje spelare väljer mellan 2, 3, 4, 10, 12, 14 och 27
-- **Leekha-läge** (väljs under Game): kräver exakt 4 spelare som räknar poäng var för sig (spader dam = 13, ruter = 10, hjärter = 1); den som når 101 förlorar
+- **41-läge** (väljs under Game): kräver exakt 4 spelare och spelas i rundor med bud. Bud 2, 3 och 4 ger samma poäng, 5 = 10, 6 = 12, 7 = 14, 8 = 16 och 9 = 27; ett missat bud ger minus lika mycket. Buden måste bli minst 11 tillsammans. Ett lag vinner när en spelare når 41 och partnern har mer än 0
+- **Leekha-läge** (väljs under Game): kräver exakt 4 spelare som räknar poäng var för sig (spader dam = 13, ruter tio = 10, varje hjärter = 1). Appen kontrollerar att varje runda blir 36 poäng; den som når 101 förlorar
 
-I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
+I 41- och Leekha-läget låses antalet spelare automatiskt till 4 och lag är påslaget från början. En hel runda sparas och ångras på en gång, alla rundor visas i en tabell, och appen säger till när matchen är avgjord. **Adjust points** ändrar poäng för hand.
 
 ### Lagläge
 
@@ -204,6 +204,9 @@ Projektet är uppdelat i tre huvuddelar:
 - `POST /api/match/{id}/finish` → Avsluta match
 - `GET /api/match/{id}/history` → Hämta poänghistorik
 - `POST /api/match/{id}/history/{entryId}/undo` → Ångra en spelares senaste poängändring
+- `GET /api/match/{id}/rounds` → Hämta rundorna i 41 och Leekha
+- `POST /api/match/{id}/rounds` → Spara en runda
+- `POST /api/match/{id}/rounds/{number}/undo` → Ångra den senaste rundan
 - `POST /api/match/{id}/teams` → Slå på eller av lagläge
 
 ---

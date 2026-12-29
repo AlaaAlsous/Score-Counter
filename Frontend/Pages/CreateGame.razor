@@ -70,6 +70,10 @@
                     }
                 </ul>
             }
+            @if (CardGame is not null)
+            {
+                <p class="form-hint">Player 1 and 2 are partners, and so are 3 and 4. You can change the teams in the match.</p>
+            }
             @if (IsFull && CardGame is null)
             {
                 <p class="form-hint">The match is full. Raise the maximum number of players below to add more.</p>
@@ -166,7 +170,7 @@
     private static readonly (string Name, string Info, int? MaxScore)[] _gameTypes =
     [
         ("Custom", "Any game", null),
-        ("41", "First to 41", 41),
+        ("41", "Bid and reach 41", 41),
         ("Leekha", "Avoid 101", 101)
     ];
 
@@ -313,6 +317,7 @@
             HighScoreWins = _highScoreWins,
             MaxPlayers = _maxPlayers,
             PlayersLocked = _playersLocked && _playerNames.Count > 0,
+            TwoTeamMode = CardGame is not null,
             StartScore = _startScore,
             MaxScore = _maxScore,
             PlayerNames = _playerNames,

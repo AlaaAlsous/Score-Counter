@@ -72,14 +72,36 @@ else
                 A player who reaches <strong>101</strong> loses. With teams, the whole team loses.
             </div>
         }
-        else if (Is41Mode && CanEdit)
+        else if (Is41Mode)
         {
-            <div class="alert alert-info mode-rules">Choose a number, then press + or −. Use the box for any other amount.</div>
+            <div class="alert alert-info mode-rules">
+                Make your bid and get its points, miss it and lose them. Bids of 5 or more give extra points.
+                @(TwoTeamMode ? "A team wins when one partner reaches 41 and the other is above zero." : "The first player to reach 41 wins.")
+            </div>
+        }
+
+        @if (IsCardGame && _match.Players.Count > 0 && CanEdit)
+        {
+            @if (MatchResults.IsDecided(_match))
+            {
+                <div class="decided" role="status">
+                    <span><Icon Name="trophy" />@DecidedText(_match)</span>
+                    <button type="button" class="btn btn-primary" @onclick="ShowFinishConfirm"><Icon Name="flag" />End match</button>
+                </div>
+            }
+            else
+            {
+                <RoundEntry @key="@($"{Id}-{_rounds.Count}")" Match="_match" Number="_rounds.Count + 1" IsSaving="_isSavingRound" OnSave="SaveRound" />
+            }
         }
 
         <section>
             <div class="section-row">
                 <h2>Players</h2>
+                @if (IsCardGame && CanEdit)
+                {
+                    <button type="button" class="btn btn-outline btn-sm adjust-btn" aria-pressed="@(_isAdjusting ? "true" : "false")" @onclick="() => _isAdjusting = !_isAdjusting">@(_isAdjusting ? "Done" : "Adjust points")</button>
+                }
                 <label class="teams-toggle">
                     Teams
                     <input type="checkbox" role="switch"
@@ -166,7 +188,18 @@ else
                                         <span class="tag tag-lost">Lost</span>
                                     }
                                 </div>
-                                @if (CanEdit)
+                                @if (IsCardGame && !(CanEdit && _isAdjusting))
+                                {
+                                    <div class="player-controls">
+                                        <div class="goal-41">
+                                            <div class="goal-41-track">
+                                                <div class="goal-41-bar @(player.Score < 0 || IsLeekhaMode ? "negative" : "")" style="width: @(Math.Min(_match.MaxScore!.Value, Math.Abs(player.Score)) * 100 / _match.MaxScore.Value)%"></div>
+                                            </div>
+                                            <span class="goal-41-text">@player.Score / @_match.MaxScore</span>
+                                        </div>
+                                    </div>
+                                }
+                                else if (CanEdit)
                                 {
                                     <div class="player-controls">
                                         @if (Is41Mode)
@@ -279,12 +312,64 @@ else
             <p class="login-hint"><a href="/login@(ReturnUrl.Query($"/match/{Id}"))">Log in</a> to save this match in My matches. Matches where nobody has an account are deleted after @MatchLimits.GuestMatchDays days without new scores.</p>
         }
 
+        @if (_rounds.Count > 0)
+        {
+            var lastRound = _rounds[^1];
+            <section>
+                <div class="section-row">
+                    <h2>Rounds</h2>
+                    @if (CanEdit && LastIsRound)
+                    {
+                        <button type="button" class="btn btn-outline btn-sm undo-btn" disabled="@_isUndoing" @onclick="() => UndoRound(lastRound.Number)">
+                            <Icon Name="undo-2" />Undo round @lastRound.Number
+                        </button>
+                    }
+                </div>
+                <div class="card">
+                    <table class="rounds">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                @foreach (var player in Players)
+                                {
+                                    <th title="@player.Name">@player.Name</th>
+                                }
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var round in _rounds)
+                            {
+                                <tr>
+                                    <td>@round.Number</td>
+                                    @foreach (var player in Players)
+                                    {
+                                        var score = round.Scores.FirstOrDefault(s => s.PlayerId == player.Id);
+                                        <td class="@(score is null || score.Points == 0 ? "" : IsLeekhaMode || score.Points < 0 ? "history-minus" : "history-plus")">
+                                            @(IsLeekhaMode ? score?.Points.ToString() : score?.Points.ToString("+0;−0"))
+                                            @if (Is41Mode && score is not null)
+                                            {
+                                                <small>bid @score.Bid</small>
+                                            }
+                                            else if (score is { HasQueen: true } or { HasTen: true })
+                                            {
+                                                <small>@(score.HasQueen ? "♠Q" : "") @(score.HasTen ? "♦10" : "")</small>
+                                            }
+                                        </td>
+                                    }
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        }
+
         @if (_scoreHistory.Count > 0)
         {
             <section>
                 <div class="section-row">
                     <h2>Score history</h2>
-                    @if (CanEdit)
+                    @if (CanEdit && !LastIsRound)
                     {
                         var last = _scoreHistory[0];
                         <button type="button" class="btn btn-outline btn-sm undo-btn" disabled="@_isUndoing" @onclick="() => UndoScore(last)">
@@ -411,7 +496,7 @@ else
                             <p class="winner-note">No one has reached 101 points yet.</p>
                         }
                     }
-                    else if (TwoTeamMode && !Is41Mode && TeamNumbers.Count() > 1)
+                    else if (TwoTeamMode && TeamNumbers.Count() > 1 && MatchResults.WinningTeams(_match).Count > 0)
                     {
                         var teams = MatchResults.WinningTeams(_match);
                         <span class="winner-label"><Icon Name="trophy" />@(teams.Count > 1 ? "Draw" : "Winner")</span>
@@ -434,7 +519,7 @@ else
                         else
                         {
                             <span class="winner-label">No winner</span>
-                            <p class="winner-note">No team reached the goal with both partners on zero or above.</p>
+                            <p class="winner-note">No team reached the goal with both partners above zero.</p>
                         }
                     }
                 </div>
@@ -527,10 +612,70 @@ else
     private bool CanEdit => _match is { IsFinished: false, CanEdit: true };
     private bool _isLinking;
 
-    private readonly int[] _41Values = [2, 3, 4, 10, 12, 14, 27];
+    private readonly int[] _41Values = CardGames.BidPoints.Values.ToArray();
     private readonly Dictionary<Guid, int> _selectedValues = new();
 
     private bool Is41Mode => _match?.MaxScore == 41;
+
+    private bool IsCardGame => _match is not null && CardGames.IsCardGame(_match);
+
+    private static string DecidedText(GameMatch match)
+    {
+        var outcome = MatchResults.Outcome(match);
+        var names = match.Players.Where(p => outcome.WinnerIds.Contains(p.Id)).Select(p => p.Name);
+        return match.TwoTeamMode ? $"{outcome.Text} ({string.Join(" & ", names)})" : outcome.Text;
+    }
+
+    private List<RoundDto> _rounds = [];
+    private bool _isAdjusting;
+    private bool _isSavingRound;
+
+    private bool LastIsRound =>
+        _rounds.Count > 0 && _scoreHistory.Count > 0 && _rounds[^1].Scores.Any(s => s.EntryId == _scoreHistory[0].Id);
+
+    private async Task<List<RoundDto>> GetRounds() =>
+        await Http.GetFromJsonAsync<List<RoundDto>>($"/api/match/{Id}/rounds") ?? [];
+
+    private async Task SaveRound(List<RoundPlayerDto> players)
+    {
+        if (_isSavingRound) return;
+        _isSavingRound = true;
+        try
+        {
+            var number = _rounds.Count + 1;
+            await ChangeRounds(() => Http.PostAsJsonAsync($"/api/match/{Id}/rounds", new RoundRequestDto { Number = number, Players = players }), $"Round {number} saved.");
+        }
+        finally
+        {
+            _isSavingRound = false;
+        }
+    }
+
+    private async Task UndoRound(int number)
+    {
+        _isUndoing = true;
+        try
+        {
+            await ChangeRounds(() => Http.PostAsync($"/api/match/{Id}/rounds/{number}/undo", null), $"Round {number} undone.");
+        }
+        finally
+        {
+            _isUndoing = false;
+        }
+    }
+
+    private async Task ChangeRounds(Func<Task<HttpResponseMessage>> send, string message)
+    {
+        var response = await send();
+        await RefreshMatch();
+        if (!response.IsSuccessStatusCode)
+        {
+            ShowError(await response.ReadError());
+            return;
+        }
+        _statusMessage = message;
+        _ = HideStatusMessage();
+    }
 
     private bool IsLeekhaMode => _match?.MaxScore == 101;
 
@@ -574,7 +719,7 @@ else
         var selected = GetSelectedValue(player.Id);
         if (selected == 0)
         {
-            ShowError("Select a number first (2, 3, 4, 10, 12, 14, or 27).");
+            ShowError("Select a number first.");
             return;
         }
         var delta = increase ? selected : -selected;
@@ -786,6 +931,8 @@ else
             InvokeAsync(StateHasChanged);
         });
 
+        _hub.On("RoundsChanged", () => InvokeAsync(RefreshMatch));
+
         _hub.On<bool>("TwoTeamModeChanged", enabled =>
         {
             if (_match is not null) _match.TwoTeamMode = enabled;
@@ -908,6 +1055,7 @@ else
 
             _match = await Http.GetFromJsonAsync<GameMatch>($"/api/match/{Id}");
             _scoreHistory = await Http.GetFromJsonAsync<List<ScoreEntry>>($"/api/match/{Id}/history") ?? new();
+            _rounds = IsCardGame ? await GetRounds() : [];
 
             await LoadSelectedValues();
             await LoadLinks();
@@ -945,8 +1093,10 @@ else
         {
             var match = await Http.GetFromJsonAsync<GameMatch>($"/api/match/{Id}");
             var history = await Http.GetFromJsonAsync<List<ScoreEntry>>($"/api/match/{Id}/history");
+            var rounds = match is not null && CardGames.IsCardGame(match) ? await GetRounds() : [];
             _match = match;
             _scoreHistory = history ?? new();
+            _rounds = rounds;
             await LoadLinks();
             StateHasChanged();
         }

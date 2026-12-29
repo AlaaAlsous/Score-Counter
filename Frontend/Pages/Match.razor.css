@@ -525,6 +525,7 @@
 
 .goal-41-track {
   flex: 1;
+  min-width: 7rem;
   height: 0.5rem;
   overflow: hidden;
   border-radius: 999px;
@@ -875,4 +876,67 @@
   .actions-row .btn:first-child {
     flex-basis: 100%;
   }
+}
+
+.adjust-btn {
+  margin-left: auto;
+}
+
+.decided {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  padding: 1rem;
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius-lg);
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.decided span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rounds {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.rounds th,
+.rounds td {
+  overflow: hidden;
+  padding: 0.55rem 0.4rem;
+  border-bottom: 1px solid var(--border-color);
+  text-align: center;
+  text-overflow: ellipsis;
+}
+
+.rounds th {
+  color: var(--text-muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.rounds tr > :first-child {
+  width: 2.5rem;
+  color: var(--text-muted);
+}
+
+.rounds tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.rounds small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
 }
