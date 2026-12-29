@@ -136,7 +136,7 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4 och lag är p�
 
 ### Gränssnitt
 
-- Dark / Light mode
+- Tema: System (följer enheten), Light eller Dark. Inloggade väljer på kontosidan, gäster i menyn
 - Responsiv design (mobil, tablet, desktop)
 - Kan installeras som app på mobil och dator
 - Global loading spinner vid alla HTTP-anrop
