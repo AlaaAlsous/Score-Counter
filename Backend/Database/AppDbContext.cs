@@ -16,6 +16,8 @@ public class AppDbContext : IdentityUserContext<AppUser>, IDataProtectionKeyCont
     public DbSet<GamePlayer> Players { get; set; }
     public DbSet<ScoreEntry> ScoreEntries { get; set; }
     public DbSet<PlayerLink> PlayerLinks { get; set; }
+    public DbSet<AppSettings> AppSettings { get; set; }
+    public DbSet<Invite> Invites { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -23,6 +25,15 @@ public class AppDbContext : IdentityUserContext<AppUser>, IDataProtectionKeyCont
         base.OnModelCreating(modelBuilder);
 
         modelBuilder.Entity<AppUser>().HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();
+
+        modelBuilder.Entity<AppSettings>().Property(s => s.Id).ValueGeneratedNever();
+
+        modelBuilder.Entity<Invite>(invite =>
+        {
+            invite.Property(i => i.CodeHash).HasMaxLength(32);
+            invite.Property(i => i.Note).HasMaxLength(Invite.MaxNoteLength);
+            invite.HasIndex(i => i.CodeHash).IsUnique();
+        });
 
         modelBuilder.Entity<PlayerLink>(link =>
         {

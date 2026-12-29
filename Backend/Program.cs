@@ -1,3 +1,4 @@
+using Backend.Admin;
 using Backend.Services;
 using Shared;
 using Backend.Database;
@@ -23,6 +24,9 @@ builder.Services.AddCors(options =>
 });
 builder.Services.AddScoped<MatchStore>();
 builder.Services.AddScoped<PlayerLinks>();
+builder.Services.AddScoped<Registration>();
+builder.Services.AddScoped<AdminService>();
+builder.Services.AddHostedService<AdminApi>();
 builder.Services.AddSignalR();
 
 builder.Services.AddMemoryCache();

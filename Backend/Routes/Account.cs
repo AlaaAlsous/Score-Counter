@@ -31,7 +31,18 @@ public static class AccountEndpoints
             return Results.Ok(new SessionDto { Account = user is null ? null : ToDto(user) });
         });
 
-        limited.MapPost("/register", async (RegisterRequestDto request, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+        account.MapGet("/registration", async (HttpContext http, Registration registration) =>
+        {
+            http.Response.Headers.CacheControl = "no-store";
+            var mode = await registration.GetMode();
+            return Results.Ok(new RegistrationInfoDto
+            {
+                CodeRequired = mode == RegistrationMode.Code,
+                Closed = mode == RegistrationMode.Closed
+            });
+        });
+
+        limited.MapPost("/register", async (RegisterRequestDto request, Registration registration, SignInManager<AppUser> signIn) =>
         {
             var email = request.Email.Trim();
             var userName = request.UserName.Trim().Normalize();
@@ -45,7 +56,7 @@ public static class AccountEndpoints
             var user = new AppUser { Email = email, UserName = userName };
             try
             {
-                var result = await users.CreateAsync(user, request.Password);
+                var result = await registration.Create(user, request.Password, request.InviteCode);
                 if (!result.Succeeded) return Results.BadRequest(Describe(result));
             }
             catch (DbUpdateException)

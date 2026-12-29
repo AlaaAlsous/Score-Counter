@@ -5,6 +5,13 @@ public class RegisterRequestDto
     public string Email { get; set; } = string.Empty;
     public string UserName { get; set; } = string.Empty;
     public string Password { get; set; } = string.Empty;
+    public string? InviteCode { get; set; }
+}
+
+public class RegistrationInfoDto
+{
+    public bool CodeRequired { get; set; }
+    public bool Closed { get; set; }
 }
 
 public class LoginRequestDto
