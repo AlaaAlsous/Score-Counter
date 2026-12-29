@@ -16,6 +16,7 @@ public class AppDbContext : IdentityUserContext<AppUser>, IDataProtectionKeyCont
     public DbSet<GamePlayer> Players { get; set; }
     public DbSet<ScoreEntry> ScoreEntries { get; set; }
     public DbSet<PlayerLink> PlayerLinks { get; set; }
+    public DbSet<MatchOwner> MatchOwners { get; set; }
     public DbSet<AppSettings> AppSettings { get; set; }
     public DbSet<Invite> Invites { get; set; }
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
@@ -42,6 +43,19 @@ public class AppDbContext : IdentityUserContext<AppUser>, IDataProtectionKeyCont
             link.HasIndex(l => l.GameMatchId);
             link.HasOne<GamePlayer>().WithOne().HasForeignKey<PlayerLink>(l => l.PlayerId).OnDelete(DeleteBehavior.Cascade);
             link.HasOne<AppUser>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MatchOwner>(owner =>
+        {
+            owner.HasKey(o => o.GameMatchId);
+            owner.HasOne<GameMatch>().WithOne().HasForeignKey<MatchOwner>(o => o.GameMatchId).OnDelete(DeleteBehavior.Cascade);
+            owner.HasOne<AppUser>().WithMany().HasForeignKey(o => o.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<GameMatch>(match =>
+        {
+            match.Ignore(m => m.OnlyOwnerEdits);
+            match.Ignore(m => m.CanEdit);
         });
 
         modelBuilder

@@ -12,8 +12,8 @@ public class MyMatchDto
     public string GameName { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }
     public bool IsFinished { get; set; }
-    public string PlayerName { get; set; } = string.Empty;
-    public int Score { get; set; }
+    public string? PlayerName { get; set; }
+    public int? Score { get; set; }
     public int PlayerCount { get; set; }
     public string Outcome { get; set; } = string.Empty;
     public PlayerResult Result { get; set; }

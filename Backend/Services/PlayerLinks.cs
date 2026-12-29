@@ -62,31 +62,34 @@ public class PlayerLinks
 
     public MyMatchesDto GetMatches(string userId, int skip)
     {
-        var page = _db.PlayerLinks.AsNoTracking()
-            .Where(l => l.UserId == userId)
-            .Join(_db.Matches, l => l.GameMatchId, m => m.Id, (l, m) => new { l.PlayerId, m.Id, m.CreatedAt })
-            .OrderByDescending(x => x.CreatedAt).ThenBy(x => x.Id)
+        var page = _db.Matches.AsNoTracking()
+            .Where(m => _db.PlayerLinks.Any(l => l.GameMatchId == m.Id && l.UserId == userId)
+                || _db.MatchOwners.Any(o => o.GameMatchId == m.Id && o.UserId == userId))
+            .OrderByDescending(m => m.CreatedAt).ThenBy(m => m.Id)
+            .Select(m => m.Id)
             .Skip(Math.Max(0, skip))
             .Take(PageSize + 1)
             .ToList();
 
-        var shown = page.Take(PageSize).ToList();
-        var ids = shown.Select(x => x.Id).ToList();
+        var ids = page.Take(PageSize).ToList();
         var matches = _db.Matches.AsNoTracking().Include(m => m.Players)
             .Where(m => ids.Contains(m.Id))
             .ToDictionary(m => m.Id);
+        var players = _db.PlayerLinks.AsNoTracking()
+            .Where(l => l.UserId == userId && ids.Contains(l.GameMatchId))
+            .ToDictionary(l => l.GameMatchId, l => l.PlayerId);
 
         return new MyMatchesDto
         {
             HasMore = page.Count > PageSize,
-            Matches = shown.Select(x => ToDto(matches[x.Id], x.PlayerId)).ToList()
+            Matches = ids.Select(id => ToDto(matches[id], players.TryGetValue(id, out var playerId) ? playerId : null)).ToList()
         };
     }
 
-    private static MyMatchDto ToDto(GameMatch match, Guid playerId)
+    private static MyMatchDto ToDto(GameMatch match, Guid? playerId)
     {
         match.Players.Sort((a, b) => a.Id.CompareTo(b.Id));
-        var me = match.Players.First(p => p.Id == playerId);
+        var me = match.Players.FirstOrDefault(p => p.Id == playerId);
         var outcome = match.IsFinished ? MatchResults.Outcome(match) : null;
         return new MyMatchDto
         {
@@ -94,11 +97,11 @@ public class PlayerLinks
             GameName = match.GameName,
             CreatedAt = match.CreatedAt,
             IsFinished = match.IsFinished,
-            PlayerName = me.Name,
-            Score = me.Score,
+            PlayerName = me?.Name,
+            Score = me?.Score,
             PlayerCount = match.Players.Count,
             Outcome = outcome?.Text ?? string.Empty,
-            Result = outcome?.ResultFor(playerId) ?? PlayerResult.None
+            Result = me is null ? PlayerResult.None : outcome?.ResultFor(me.Id) ?? PlayerResult.None
         };
     }
 }

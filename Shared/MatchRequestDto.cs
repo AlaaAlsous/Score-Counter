@@ -11,4 +11,5 @@ public class MatchRequestDto
     public bool TwoTeamMode { get; set; } = false;
     public List<string>? PlayerNames { get; set; }
     public string? MyPlayerName { get; set; }
+    public bool OnlyOwnerEdits { get; set; }
 }

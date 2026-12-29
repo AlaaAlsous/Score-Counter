@@ -16,7 +16,7 @@ public static class MatchLinkEndpoints
             return Results.Ok(links.GetLinks(id, UserId(principal)));
         });
 
-        group.MapPost("/join", async (string id, ClaimsPrincipal principal, MatchStore store, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
+        app.MapGroup("/api/match/{id}").RequireAuthorization().RequireMatchEditor().MapPost("/join", async (string id, ClaimsPrincipal principal, MatchStore store, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
         {
             var userName = principal.Identity!.Name!;
             if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");

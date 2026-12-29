@@ -27,6 +27,7 @@ public class DatabaseSetupTests : IDisposable
             id = new MatchStore(db).CreateMatch(new MatchRequestDto { GameName = "Old", PlayerNames = ["Anna"] }).Id;
             db.Database.ExecuteSqlRaw("""
                 DROP TABLE PlayerLinks;
+                DROP TABLE MatchOwners;
                 DROP TABLE AspNetUserClaims;
                 DROP TABLE AspNetUserLogins;
                 DROP TABLE AspNetUserTokens;

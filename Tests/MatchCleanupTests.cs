@@ -68,6 +68,20 @@ public class MatchCleanupTests : IDisposable
     }
 
     [Fact]
+    public async Task MatchOwnedByAnAccount_IsKept()
+    {
+        var id = Create(createdDaysAgo: 1000, scoreDaysAgo: 900);
+        using (var db = NewDb())
+        {
+            db.Users.Add(new AppUser { Id = "user", UserName = "anna", NormalizedEmail = "A@B.SE" });
+            db.MatchOwners.Add(new MatchOwner { GameMatchId = id, UserId = "user" });
+            db.SaveChanges();
+        }
+
+        Assert.Equal(0, await Clean());
+    }
+
+    [Fact]
     public async Task ManyMatches_AreAllDeleted()
     {
         using (var db = NewDb())

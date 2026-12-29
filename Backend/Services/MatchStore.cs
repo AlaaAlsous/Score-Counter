@@ -27,7 +27,7 @@ public class MatchStore
         return Guid.NewGuid().ToString("N")[..12];
     }
 
-    public GameMatch CreateMatch(MatchRequestDto request)
+    public GameMatch CreateMatch(MatchRequestDto request, string? ownerId = null)
     {
         var playerNames = request.PlayerNames?
             .Where(n => !string.IsNullOrWhiteSpace(n))
@@ -60,9 +60,16 @@ public class MatchStore
         };
 
         _db.Matches.Add(match);
+        if (ownerId is not null)
+            _db.MatchOwners.Add(new MatchOwner { GameMatchId = match.Id, UserId = ownerId });
         _db.SaveChanges();
         return match;
     }
+
+    public string? GetOwnerId(string matchId) =>
+        _db.MatchOwners.Where(o => o.GameMatchId == matchId).Select(o => o.UserId).FirstOrDefault();
+
+    public static bool CanEdit(string? ownerId, string? userId) => ownerId is null || ownerId == userId;
 
     public bool TryGetMatch(string id, out GameMatch? match)
     {

@@ -42,6 +42,7 @@ public class MatchCleanup : BackgroundService
         var old = db.Matches
             .Where(m => m.CreatedAt < limit
                 && !db.PlayerLinks.Any(l => l.GameMatchId == m.Id)
+                && !db.MatchOwners.Any(o => o.GameMatchId == m.Id)
                 && !db.ScoreEntries.Any(e => e.GameMatchId == m.Id && e.Timestamp >= limit))
             .Select(m => m.Id);
 

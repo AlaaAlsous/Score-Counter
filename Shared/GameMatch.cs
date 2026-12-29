@@ -14,4 +14,8 @@ public class GameMatch
     public List<string> OriginalPlayerNames { get; set; } = new();
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public bool IsFinished { get; set; } = false;
+
+    // Not saved with the match: the server fills them in for the person who asks.
+    public bool OnlyOwnerEdits { get; set; }
+    public bool CanEdit { get; set; } = true;
 }

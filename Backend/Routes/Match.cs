@@ -38,15 +38,20 @@ public static class MatchEndpoints
 
     public static void MapMatchEndpoints(this WebApplication app)
     {
-        var creates = app.MapGroup("").RequireRateLimiting(NewMatchPolicy);
-        var changes = app.MapGroup("").RequireRateLimiting(ChangePolicy);
+        var creates = app.MapGroup("").RequireRateLimiting(NewMatchPolicy).RequireMatchEditor();
+        var changes = app.MapGroup("").RequireRateLimiting(ChangePolicy).RequireMatchEditor();
 
-        app.MapGet("/api/match/{id}", (string id, MatchStore store) =>
+        app.MapGet("/api/match/{id}", (string id, ClaimsPrincipal principal, MatchStore store) =>
         {
             if (string.IsNullOrWhiteSpace(id))
                 return Results.BadRequest("Match ID is required.");
             if (store.TryGetMatch(id, out var match))
+            {
+                var ownerId = store.GetOwnerId(id);
+                match!.OnlyOwnerEdits = ownerId is not null;
+                match.CanEdit = MatchStore.CanEdit(ownerId, principal.FindFirstValue(ClaimTypes.NameIdentifier));
                 return Results.Ok(match);
+            }
             return Results.NotFound("Match not found.");
         });
 
@@ -56,9 +61,12 @@ public static class MatchEndpoints
                 return Results.BadRequest("GameName is required.");
             if (ValidateMatch(request) is { } error)
                 return Results.BadRequest(error);
-            var match = store.CreateMatch(request);
+            var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (request.OnlyOwnerEdits && userId is null)
+                return Results.Json("Log in to create a match that only you can change.", statusCode: StatusCodes.Status401Unauthorized);
+            var match = store.CreateMatch(request, request.OnlyOwnerEdits ? userId : null);
             var me = match.Players.FirstOrDefault(p => p.Name.Equals(request.MyPlayerName?.Trim(), StringComparison.OrdinalIgnoreCase));
-            if (me is not null && principal.FindFirstValue(ClaimTypes.NameIdentifier) is { } userId)
+            if (me is not null && userId is not null)
                 links.TryLink(match.Id, me.Id, userId);
             var url = $"/match/{match.Id}";
             return Results.Created(url, new MatchResponseDto { Id = match.Id, Url = url });
@@ -82,7 +90,7 @@ public static class MatchEndpoints
                 TwoTeamMode = match.TwoTeamMode,
                 PlayerNames = match.OriginalPlayerNames.ToList()
             };
-            var newMatch = store.CreateMatch(resetRequest);
+            var newMatch = store.CreateMatch(resetRequest, store.GetOwnerId(id));
             links.Copy(id, match.Players.Join(newMatch.Players, p => p.Name, p => p.Name, (from, to) => (from.Id, to.Id)).ToList(), newMatch.Id);
             var url = $"/match/{newMatch.Id}";
             await hub.Clients.Group(id).SendAsync("MatchReset", url);
@@ -107,7 +115,7 @@ public static class MatchEndpoints
                 TwoTeamMode = match.TwoTeamMode,
                 PlayerNames = match.Players.Select(p => p.Name).ToList()
             };
-            var clonedMatch = store.CreateMatch(cloneRequest);
+            var clonedMatch = store.CreateMatch(cloneRequest, store.GetOwnerId(id));
             links.Copy(id, match.Players.Zip(clonedMatch.Players, (from, to) => (from.Id, to.Id)).ToList(), clonedMatch.Id);
 
             foreach (var (originalPlayer, clonedPlayer) in match.Players.Zip(clonedMatch.Players.ToList()))
