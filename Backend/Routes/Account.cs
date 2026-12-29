@@ -123,15 +123,13 @@ public static class AccountEndpoints
             return Results.NoContent();
         }).RequireAuthorization();
 
-        limited.MapPost("/delete", async (DeleteAccountRequestDto request, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
+        limited.MapPost("/delete", async (DeleteAccountRequestDto request, HttpContext http, UserManager<AppUser> users, SignInManager<AppUser> signIn, AccountRemoval removal) =>
         {
             var user = await users.GetUserAsync(http.User);
             if (user is null) return Results.Unauthorized();
             if (!await users.CheckPasswordAsync(user, request.Password)) return Results.BadRequest("Wrong password.");
 
-            var result = await users.DeleteAsync(user);
-            if (!result.Succeeded) return Results.BadRequest(Describe(result));
-
+            await removal.Delete(user.Id);
             await signIn.SignOutAsync();
             return Results.NoContent();
         }).RequireAuthorization();

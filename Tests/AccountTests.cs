@@ -212,15 +212,32 @@ public class AccountTests : IDisposable
     }
 
     [Fact]
+    public async Task ChangedPassword_LogsOutTheOtherDevicesAtOnce()
+    {
+        var anna = await Register("anna");
+        var otherDevice = _app.CreateClient();
+        await Login(otherDevice, "anna@example.com", Password);
+
+        var change = new ChangePasswordRequestDto { CurrentPassword = Password, NewPassword = "another password" };
+        Assert.Equal(HttpStatusCode.NoContent, (await anna.PostAsJsonAsync("/api/account/password", change)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await anna.GetAsync("/api/account/matches")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await otherDevice.GetAsync("/api/account/matches")).StatusCode);
+    }
+
+    [Fact]
     public async Task DeleteAccount_KeepsTheMatchForTheOthers()
     {
         var anna = await Register("anna");
+        var otherDevice = _app.CreateClient();
+        await Login(otherDevice, "anna@example.com", Password);
         var id = await CreateMatch(anna, "anna", "anna", "Bo");
 
         Assert.Equal(HttpStatusCode.BadRequest, (await anna.PostAsJsonAsync("/api/account/delete", new DeleteAccountRequestDto { Password = "wrong" })).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await anna.PostAsJsonAsync("/api/account/delete", new DeleteAccountRequestDto { Password = Password })).StatusCode);
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await anna.GetAsync("/api/account/matches")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await otherDevice.GetAsync("/api/account/matches")).StatusCode);
         Assert.Equal(2, (await anna.GetFromJsonAsync<GameMatch>($"/api/match/{id}"))!.Players.Count);
         await Register("anna");
     }

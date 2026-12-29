@@ -8,6 +8,7 @@ using Azure.Identity;
 using Backend.Hubs;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
@@ -27,6 +28,7 @@ builder.Services.AddCors(options =>
 builder.Services.AddScoped<MatchStore>();
 builder.Services.AddScoped<PlayerLinks>();
 builder.Services.AddScoped<Registration>();
+builder.Services.AddScoped<AccountRemoval>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddHostedService<AdminApi>();
 builder.Services.AddHostedService<MatchCleanup>();
@@ -56,9 +58,6 @@ builder.Services.AddIdentityCore<AppUser>(options =>
     .AddDefaultTokenProviders();
 builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(1));
 
-// How soon a changed password logs out the other devices.
-builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
-
 builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
 builder.Services.ConfigureApplicationCookie(options =>
 {
@@ -70,6 +69,15 @@ builder.Services.ConfigureApplicationCookie(options =>
     {
         context.Response.StatusCode = StatusCodes.Status401Unauthorized;
         return Task.CompletedTask;
+    };
+
+    // Checked in every request, so a removed account or a changed password logs out the other devices at once.
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        var signIn = context.HttpContext.RequestServices.GetRequiredService<SignInManager<AppUser>>();
+        if (await signIn.ValidateSecurityStampAsync(context.Principal) is not null) return;
+        context.RejectPrincipal();
+        await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
     };
 });
 builder.Services.AddAuthorization();
