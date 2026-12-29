@@ -778,6 +778,71 @@
   text-align: center;
 }
 
+.winner-box.no-winner {
+  border-color: var(--border-color);
+  background: var(--subtle-bg);
+}
+
+.no-winner .winner-label {
+  color: var(--text-muted);
+}
+
+.result-teams {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.result-teams li {
+  overflow: hidden;
+  border: 1px solid var(--team-border);
+  border-radius: var(--radius);
+}
+
+.result-team,
+.result-player {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.9rem;
+}
+
+.result-team {
+  background: var(--team-bg);
+  color: var(--team-color);
+}
+
+.result-team .result-score {
+  color: var(--text-color);
+  font-size: 1.2rem;
+}
+
+.result-player + .result-player {
+  border-top: 1px solid var(--border-color);
+}
+
+.result-player span:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.result-teams .result-score {
+  margin-left: auto;
+}
+
+.result-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.result-actions .btn-primary,
+.result-actions .btn:only-child {
+  grid-column: 1 / -1;
+}
+
 .winner-label {
   display: inline-flex;
   align-items: center;

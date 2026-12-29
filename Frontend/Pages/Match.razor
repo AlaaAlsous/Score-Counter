@@ -481,7 +481,7 @@ else
 
             @if (SortedPlayers.Any())
             {
-                <div class="winner-box">
+                <div class="winner-box @(WinnerIds.Count == 0 && !SortedPlayers.Any(HasLostLeekha) ? "no-winner" : "")">
                     @if (IsLeekhaMode && TwoTeamMode)
                     {
                         var result = MatchResults.LeekhaTeams(_match);
@@ -494,8 +494,8 @@ else
                         }
                         else
                         {
-                            <span class="winner-label">No winner yet</span>
-                            <p class="winner-note">@result.Message</p>
+                            <span class="winner-label">No winner</span>
+                            <p class="winner-note">The match ended before anyone reached @CardGames.Leekha.</p>
                         }
                     }
                     else if (IsLeekhaMode)
@@ -509,8 +509,8 @@ else
                         }
                         else
                         {
-                            <span class="winner-label">No loser yet</span>
-                            <p class="winner-note">No one has reached 101 points yet.</p>
+                            <span class="winner-label">No loser</span>
+                            <p class="winner-note">The match ended before anyone reached @CardGames.Leekha.</p>
                         }
                     }
                     else if (TwoTeamMode && TeamNumbers.Count() > 1 && MatchResults.WinningTeams(_match).Count > 0)
@@ -541,49 +541,69 @@ else
                     }
                 </div>
 
-                <table>
-                    <thead>
-                        <tr>
-                            <th class="result-place">#</th>
-                            <th>Name</th>
-                            @if (TwoTeamMode)
-                            {
-                                <th>Team</th>
-                            }
-                            <th class="result-score">Score</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        @{
-                            var placement = 1;
-                            var prevScore = (int?)null;
-                        }
-                        @foreach (var player in SortedPlayers)
+                @if (TwoTeamMode)
+                {
+                    <ul class="result-teams">
+                        @foreach (var team in ResultTeams)
                         {
-                            if (prevScore is not null && player.Score != prevScore)
-                            {
-                                placement = placement + 1 + SortedPlayers.Count(p => p.Score == prevScore) - 1;
-                            }
-                            <tr>
-                                <td class="result-place">@placement</td>
-                                <td>@player.Name</td>
-                                @if (TwoTeamMode)
+                            <li class="team-color-@((team.Key - 1) % 4)">
+                                <div class="result-team">
+                                    <span class="team-name">Team @team.Key</span>
+                                    @if (team.Any(p => WinnerIds.Contains(p.Id)))
+                                    {
+                                        <Icon Name="trophy" />
+                                    }
+                                    <span class="result-score">@TeamScore(team.Key)</span>
+                                </div>
+                                @foreach (var player in team)
                                 {
-                                    <td>Team @TeamNumber(player)</td>
+                                    <div class="result-player">
+                                        <span>@player.Name</span>
+                                        <span class="result-score @(HasLostLeekha(player) ? "result-lost" : "")">@player.Score</span>
+                                    </div>
                                 }
-                                <td class="result-score @(IsLeekhaMode && player.Score >= CardGames.Leekha ? "result-lost" : "")">@player.Score</td>
-                            </tr>
-                            prevScore = player.Score;
+                            </li>
                         }
-                    </tbody>
-                </table>
+                    </ul>
+                }
+                else
+                {
+                    <table>
+                        <thead>
+                            <tr>
+                                <th class="result-place">#</th>
+                                <th>Name</th>
+                                <th class="result-score">Score</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{
+                                var placement = 1;
+                                var prevScore = (int?)null;
+                            }
+                            @foreach (var player in SortedPlayers)
+                            {
+                                if (prevScore is not null && player.Score != prevScore)
+                                {
+                                    placement = placement + 1 + SortedPlayers.Count(p => p.Score == prevScore) - 1;
+                                }
+                                <tr>
+                                    <td class="result-place">@placement</td>
+                                    <td>@player.Name</td>
+                                    <td class="result-score @(HasLostLeekha(player) ? "result-lost" : "")">@player.Score</td>
+                                </tr>
+                                prevScore = player.Score;
+                            }
+                        </tbody>
+                    </table>
+                }
             }
             else
             {
                 <p>There are no players to display.</p>
             }
 
-            <div class="actions-row">
+            <div class="result-actions">
                 @if (_match.CanEdit)
                 {
                     <button type="button" class="btn btn-primary" @onclick="ResetMatch"><Icon Name="rotate-ccw" />Play again</button>
@@ -765,6 +785,16 @@ else
 
     private int TeamScore(int team) =>
         TeamPlayers(team).Sum(p => p.Score);
+
+    private List<Guid> WinnerIds => MatchResults.Outcome(_match!).WinnerIds;
+
+    private IEnumerable<IGrouping<int, GamePlayer>> ResultTeams =>
+        SortedPlayers.GroupBy(TeamNumber)
+            .OrderByDescending(t => t.Any(p => WinnerIds.Contains(p.Id)))
+            .ThenBy(t => _match!.HighScoreWins && !IsLeekhaMode ? -t.Sum(p => p.Score) : t.Sum(p => p.Score))
+            .ThenBy(t => t.Key);
+
+    private bool HasLostLeekha(GamePlayer player) => IsLeekhaMode && player.Score >= CardGames.Leekha;
 
     private List<GamePlayer> GetLeekhaLosers()
     {
