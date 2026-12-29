@@ -27,15 +27,15 @@
 
         @if (_maxScore == 41)
         {
-            <div class="alert alert-info">Exactly 4 players. Each score is one of 2, 3, 4, 10, 12, 14 and 27, and the goal is 41.</div>
+            <div class="alert alert-info">Exactly 4 players. Everyone bids 2 to 9 tricks in each round, and the goal is 41.</div>
         }
         else if (IsLeekhaMode)
         {
             <div class="alert alert-info">
                 Exactly 4 players.
-                <img src="images/cards/spade-q.svg" alt="Queen of spades" class="card-inline-img card-inline-spade" /> 13,
-                <img src="images/cards/diamond.svg" alt="Diamond" class="card-inline-img card-inline-diamond" /> 10,
-                <img src="images/cards/heart.svg" alt="Heart" class="card-inline-img card-inline-heart" /> 1.
+                <img src="images/cards/spade-q.svg" alt="Queen of spades" class="card-inline-img card-inline-spade" /> queen 13,
+                <img src="images/cards/diamond.svg" alt="Diamond" class="card-inline-img card-inline-diamond" /> ten 10,
+                each <img src="images/cards/heart.svg" alt="heart" class="card-inline-img card-inline-heart" /> 1.
                 The one who reaches 101 loses.
             </div>
         }

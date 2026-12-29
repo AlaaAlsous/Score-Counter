@@ -140,6 +140,7 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4 och lag är p�
 - Global loading spinner vid alla HTTP-anrop
 - Korta statusmeddelanden längst ner på skärmen
 - Stora poängknappar som är lätta att träffa på mobilen
+- Kortbilder från [Vector Playing Cards](https://github.com/notpeter/Vector-Playing-Cards) av Byron Knoll (fria att använda, public domain)
 - Ikoner från [Lucide](https://lucide.dev) (ISC-licens)
 
 ### Realtid (SignalR)

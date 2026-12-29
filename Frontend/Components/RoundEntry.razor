@@ -28,18 +28,18 @@
                 @if (IsLeekha)
                 {
                     <div class="round-cards">
-                        <button type="button" class="choice" aria-pressed="@Pressed(entry.HasQueen)" aria-label="@player.Name took the queen of spades" @onclick="() => TakeQueen(entry)">
-                            <img class="spade" src="images/cards/spade-q.svg" alt="" />+13
+                        <button type="button" class="choice card-choice @(entry.HasQueen || !_entries.Any(e => e.HasQueen) ? "" : "taken")" aria-pressed="@Pressed(entry.HasQueen)" aria-label="@player.Name took the queen of spades, 13 points" @onclick="() => TakeQueen(entry)">
+                            <img src="images/cards/queen-of-spades.webp" alt="" width="168" height="244" />+13
                         </button>
-                        <button type="button" class="choice" aria-pressed="@Pressed(entry.HasTen)" aria-label="@player.Name took the 10 of diamonds" @onclick="() => TakeTen(entry)">
-                            <img src="images/cards/diamond.svg" alt="" />+10
+                        <button type="button" class="choice card-choice @(entry.HasTen || !_entries.Any(e => e.HasTen) ? "" : "taken")" aria-pressed="@Pressed(entry.HasTen)" aria-label="@player.Name took the 10 of diamonds, 10 points" @onclick="() => TakeTen(entry)">
+                            <img src="images/cards/ten-of-diamonds.webp" alt="" width="168" height="244" />+10
                         </button>
-                        <div class="hearts">
-                            <button type="button" class="choice" aria-label="One heart less for @player.Name" disabled="@(entry.Hearts == 0)" @onclick="() => AddHearts(entry, -1)">−</button>
-                            <span class="hearts-count"><img src="images/cards/heart.svg" alt="Hearts" />@entry.Hearts</span>
-                            <button type="button" class="choice" aria-label="One heart more for @player.Name" disabled="@(HeartsLeft <= 0)" @onclick="() => AddHearts(entry, 1)">+</button>
-                            <button type="button" class="choice" aria-label="The rest of the hearts to @player.Name" disabled="@(HeartsLeft <= 0)" @onclick="() => AddHearts(entry, HeartsLeft)">Rest</button>
-                        </div>
+                    </div>
+                    <div class="hearts">
+                        <button type="button" class="choice" aria-label="One heart less for @player.Name" disabled="@(entry.Hearts == 0)" @onclick="() => AddHearts(entry, -1)">−</button>
+                        <span class="hearts-count"><img src="images/cards/heart.svg" alt="Hearts" />@entry.Hearts</span>
+                        <button type="button" class="choice" aria-label="One heart more for @player.Name" disabled="@(HeartsLeft <= 0)" @onclick="() => AddHearts(entry, 1)">+</button>
+                        <button type="button" class="choice" aria-label="The rest of the hearts to @player.Name" disabled="@(HeartsLeft <= 0)" @onclick="() => AddHearts(entry, HeartsLeft)">Rest</button>
                     </div>
                 }
                 else
