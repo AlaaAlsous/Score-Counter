@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Backend.Hubs;
 using Backend.Services;
 using Microsoft.AspNetCore.SignalR;
@@ -35,18 +36,21 @@ public static class MatchEndpoints
             return Results.NotFound("Match not found.");
         });
 
-        app.MapPost("/api/match", (MatchRequestDto request, MatchStore store) =>
+        app.MapPost("/api/match", (MatchRequestDto request, ClaimsPrincipal principal, MatchStore store, PlayerLinks links) =>
         {
             if (string.IsNullOrWhiteSpace(request.GameName))
                 return Results.BadRequest("GameName is required.");
             if (ValidateMatch(request) is { } error)
                 return Results.BadRequest(error);
             var match = store.CreateMatch(request);
+            var me = match.Players.FirstOrDefault(p => p.Name.Equals(request.MyPlayerName?.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (me is not null && principal.FindFirstValue(ClaimTypes.NameIdentifier) is { } userId)
+                links.TryLink(match.Id, me.Id, userId);
             var url = $"/match/{match.Id}";
             return Results.Created(url, new MatchResponseDto { Id = match.Id, Url = url });
         });
 
-        app.MapPost("/api/match/{id}/reset", async (string id, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        app.MapPost("/api/match/{id}/reset", async (string id, MatchStore store, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id))
                 return Results.BadRequest("Match ID is required.");
@@ -65,12 +69,13 @@ public static class MatchEndpoints
                 PlayerNames = match.OriginalPlayerNames.ToList()
             };
             var newMatch = store.CreateMatch(resetRequest);
+            links.Copy(id, match.Players.Join(newMatch.Players, p => p.Name, p => p.Name, (from, to) => (from.Id, to.Id)).ToList(), newMatch.Id);
             var url = $"/match/{newMatch.Id}";
             await hub.Clients.Group(id).SendAsync("MatchReset", url);
             return Results.Created(url, new MatchResponseDto { Id = newMatch.Id, Url = url });
         });
 
-        app.MapPost("/api/match/{id}/clone", (string id, MatchStore store, IHubContext<MatchEventHub> hub) =>
+        app.MapPost("/api/match/{id}/clone", (string id, MatchStore store, PlayerLinks links, IHubContext<MatchEventHub> hub) =>
         {
             if (string.IsNullOrWhiteSpace(id))
                 return Results.BadRequest("Match ID is required.");
@@ -89,6 +94,7 @@ public static class MatchEndpoints
                 PlayerNames = match.Players.Select(p => p.Name).ToList()
             };
             var clonedMatch = store.CreateMatch(cloneRequest);
+            links.Copy(id, match.Players.Zip(clonedMatch.Players, (from, to) => (from.Id, to.Id)).ToList(), clonedMatch.Id);
 
             foreach (var (originalPlayer, clonedPlayer) in match.Players.Zip(clonedMatch.Players.ToList()))
             {

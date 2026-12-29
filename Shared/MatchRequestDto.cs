@@ -10,4 +10,5 @@ public class MatchRequestDto
     public int? MaxScore { get; set; }
     public bool TwoTeamMode { get; set; } = false;
     public List<string>? PlayerNames { get; set; }
+    public string? MyPlayerName { get; set; }
 }

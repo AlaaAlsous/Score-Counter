@@ -5,9 +5,13 @@ using Microsoft.EntityFrameworkCore;
 using Azure.Security.KeyVault.Secrets;
 using Azure.Identity;
 using Backend.Hubs;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Identity;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.ConfigureKestrel(options => options.Limits.MaxRequestBodySize = 64 * 1024);
+builder.Services.ConfigureHttpJsonOptions(options => options.SerializerOptions.RespectNullableAnnotations = true);
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
@@ -18,7 +22,65 @@ builder.Services.AddCors(options =>
     });
 });
 builder.Services.AddScoped<MatchStore>();
+builder.Services.AddScoped<PlayerLinks>();
 builder.Services.AddSignalR();
+
+builder.Services.AddMemoryCache();
+builder.Services.Configure<MailSettings>(builder.Configuration.GetSection("Smtp"));
+builder.Services.AddSingleton<PasswordResetMailer>();
+
+// Kept in the database, or every deploy would log everyone out.
+builder.Services.AddDataProtection().SetApplicationName("ScoreCounter").PersistKeysToDbContext<AppDbContext>();
+
+builder.Services.AddIdentityCore<AppUser>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        options.User.AllowedUserNameCharacters = string.Empty;
+        options.Password.RequiredLength = AccountLimits.PasswordMinLength;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Lockout.MaxFailedAccessAttempts = 10;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
+    })
+    .AddEntityFrameworkStores<AppDbContext>()
+    .AddSignInManager()
+    .AddDefaultTokenProviders();
+builder.Services.Configure<DataProtectionTokenProviderOptions>(options => options.TokenLifespan = TimeSpan.FromHours(1));
+
+// How soon a changed password logs out the other devices.
+builder.Services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
+
+builder.Services.AddAuthentication(IdentityConstants.ApplicationScheme).AddIdentityCookies();
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.Name = "scorecounter";
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment() ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
+    options.ExpireTimeSpan = TimeSpan.FromDays(30);
+    options.Events.OnRedirectToLogin = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return Task.CompletedTask;
+    };
+});
+builder.Services.AddAuthorization();
+
+var clientIpHeader = builder.Configuration["ClientIpHeader"];
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (context, cancellationToken) =>
+        await context.HttpContext.Response.WriteAsJsonAsync("Too many attempts. Try again in a minute.", cancellationToken);
+    options.AddPolicy(AccountEndpoints.RateLimitPolicy, http =>
+    {
+        var fromProxy = string.IsNullOrWhiteSpace(clientIpHeader) ? null : http.Request.Headers[clientIpHeader].FirstOrDefault();
+        return RateLimitPartition.GetFixedWindowLimiter(
+            fromProxy ?? http.Connection.RemoteIpAddress?.ToString() ?? string.Empty,
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) });
+    });
+});
 
 if (builder.Environment.IsDevelopment())
 {
@@ -62,16 +124,18 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
     var retries = 0;
-    while (retries < 5)
+    while (true)
     {
         try
         {
-            db.Database.EnsureCreated();
+            DatabaseSetup.CreateMissingTables(db);
             break;
         }
-        catch
+        catch (Exception ex)
         {
+            app.Logger.LogError(ex, "Could not prepare the database");
             retries++;
+            if (retries == 5) throw;
             await Task.Delay(TimeSpan.FromSeconds(5));
         }
     }
@@ -86,7 +150,12 @@ var staticFiles = new StaticFileOptions
 app.UseBlazorFrameworkFiles();
 app.UseStaticFiles(staticFiles);
 app.UseCors();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 app.MapMatchEndpoints();
+app.MapMatchLinkEndpoints();
+app.MapAccountEndpoints();
 app.MapHub<MatchEventHub>("/matchevents");
 app.MapFallbackToFile("index.html", staticFiles);
 

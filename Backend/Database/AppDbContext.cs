@@ -1,11 +1,13 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Shared;
 
 namespace Backend.Database;
 
-public class AppDbContext : DbContext
+public class AppDbContext : IdentityUserContext<AppUser>, IDataProtectionKeyContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options)
         : base(options) { }
@@ -13,9 +15,24 @@ public class AppDbContext : DbContext
     public DbSet<GameMatch> Matches { get; set; }
     public DbSet<GamePlayer> Players { get; set; }
     public DbSet<ScoreEntry> ScoreEntries { get; set; }
+    public DbSet<PlayerLink> PlayerLinks { get; set; }
+    public DbSet<DataProtectionKey> DataProtectionKeys { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<AppUser>().HasIndex(u => u.NormalizedEmail).HasDatabaseName("EmailIndex").IsUnique();
+
+        modelBuilder.Entity<PlayerLink>(link =>
+        {
+            link.HasKey(l => l.PlayerId);
+            link.HasIndex(l => new { l.UserId, l.GameMatchId }).IsUnique();
+            link.HasIndex(l => l.GameMatchId);
+            link.HasOne<GamePlayer>().WithOne().HasForeignKey<PlayerLink>(l => l.PlayerId).OnDelete(DeleteBehavior.Cascade);
+            link.HasOne<AppUser>().WithMany().HasForeignKey(l => l.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder
             .Entity<GameMatch>()
             .Property(m => m.OriginalPlayerNames)
