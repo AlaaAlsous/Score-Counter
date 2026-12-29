@@ -87,7 +87,7 @@ Systemet låter användare:
 
 - **Vanligt läge:** välj om högst eller lägst poäng vinner, med valfri målpoäng
 - **41-läge** (väljs under Game): kräver exakt 4 spelare och spelas i rundor med bud. Bud 2, 3 och 4 ger samma poäng, 5 = 10, 6 = 12, 7 = 14, 8 = 16 och 9 = 27; ett missat bud ger minus lika mycket. Buden måste bli minst 11 tillsammans. Ett lag vinner när en spelare når 41 och partnern har mer än 0
-- **Leekha-läge** (väljs under Game): kräver exakt 4 spelare som räknar poäng var för sig (spader dam = 13, ruter tio = 10, varje hjärter = 1). Appen kontrollerar att varje runda blir 36 poäng; den som når 101 förlorar
+- **Leekha-läge** (väljs under Game): kräver exakt 4 spelare som räknar poäng var för sig (spader dam = 13, ruter tio = 10, varje hjärter = 1). Appen kontrollerar att varje runda blir 36 poäng; den som når 101 förlorar. En mätare visar hur nära 101 varje spelare är, även med rundans nya poäng, och blir orange från 75 och röd vid 101
 
 I 41- och Leekha-läget låses antalet spelare automatiskt till 4 och lag är påslaget från början. En hel runda sparas och ångras på en gång, alla rundor visas i en tabell, och appen säger till när matchen är avgjord. Under **Edit players** ändrar man namn, lag och poäng för hand.
 
