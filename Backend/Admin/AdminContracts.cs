@@ -11,3 +11,5 @@ public record AdminStatus(AdminSettings Settings, AdminUsage Usage);
 public record AdminInvite(Guid Id, string Note, DateTime CreatedAt, DateTime ExpiresAt, DateTime? UsedAt);
 
 public record AdminInviteCreated(string Code, DateTime ExpiresAt);
+
+public record AdminAccount(string Id, string Name, DateTime CreatedAt, long? StorageBytes);

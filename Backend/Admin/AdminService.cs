@@ -16,11 +16,13 @@ public class AdminService
 
     private readonly AppDbContext _db;
     private readonly Registration _registration;
+    private readonly AccountRemoval _removal;
 
-    public AdminService(AppDbContext db, Registration registration)
+    public AdminService(AppDbContext db, Registration registration, AccountRemoval removal)
     {
         _db = db;
         _registration = registration;
+        _removal = removal;
     }
 
     public async Task<AdminStatus> GetStatus()
@@ -88,4 +90,12 @@ public class AdminService
     }
 
     public Task DeleteInvite(Guid id) => _db.Invites.Where(i => i.Id == id).ExecuteDeleteAsync();
+
+    public Task<List<AdminAccount>> GetAccounts() =>
+        _db.Users
+            .OrderByDescending(u => u.CreatedAt).ThenByDescending(u => u.Id)
+            .Select(u => new AdminAccount(u.Id, u.Email!, u.CreatedAt, null))
+            .ToListAsync();
+
+    public Task DeleteAccount(string id) => _removal.Delete(id);
 }

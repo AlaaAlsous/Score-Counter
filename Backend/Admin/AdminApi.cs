@@ -100,6 +100,14 @@ public class AdminApi : IHostedService
             await admin.DeleteInvite(id);
             return Results.NoContent();
         });
+
+        api.MapGet("/accounts", async (AdminService admin) => Results.Ok(await admin.GetAccounts()));
+
+        api.MapDelete("/accounts/{id}", async (string id, AdminService admin) =>
+        {
+            await admin.DeleteAccount(id);
+            return Results.NoContent();
+        });
     }
 
     private static async Task<JsonElement?> Read(HttpRequest request)

@@ -5,9 +5,11 @@ using System.Net.Sockets;
 using System.Text.Json;
 using Backend.Database;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Shared;
 using Xunit;
@@ -19,6 +21,7 @@ public class AdminTests : IDisposable
     private const string Key = "a-test-key-with-at-least-32-characters";
     private readonly string _path = Path.Combine(Path.GetTempPath(), $"scorecounter-test-{Guid.NewGuid():N}.db");
     private readonly int _port = FreePort();
+    private readonly PauseBeforeSave _pause = new();
     private readonly WebApplicationFactory<Program> _app;
     private readonly HttpClient _public;
     private readonly HttpClient _admin;
@@ -163,6 +166,133 @@ public class AdminTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    [Fact]
+    public async Task Accounts_ShowEmailAndTimeOnly_NewestFirst()
+    {
+        Assert.Equal("[]", await _admin.GetStringAsync("accounts"));
+        await NewAccount("anna");
+        await NewAccount("bosse");
+
+        var accounts = (await _admin.GetFromJsonAsync<JsonElement>("accounts")).EnumerateArray().ToList();
+
+        Assert.Equal(["bosse@example.com", "anna@example.com"], accounts.Select(a => a.GetProperty("name").GetString()!));
+        Assert.Equal(["id", "name", "createdAt", "storageBytes"], accounts[0].EnumerateObject().Select(p => p.Name));
+        Assert.EndsWith("Z", accounts[0].GetProperty("createdAt").GetString());
+        Assert.Equal(JsonValueKind.Null, accounts[0].GetProperty("storageBytes").ValueKind);
+    }
+
+    [Fact]
+    public async Task DeleteAccount_LogsOutAllDevicesAndKeepsTheMatchesForTheOthers()
+    {
+        var (anna, annaId) = await NewAccount("anna");
+        var (bosse, bosseId) = await NewAccount("bosse");
+        var otherDevice = _app.CreateClient();
+        Assert.Equal(HttpStatusCode.OK, (await Login(otherDevice, "anna")).StatusCode);
+        var shared = await NewMatch(anna, "anna", onlyOwnerEdits: true);
+        await NewMatch(bosse, "bosse", onlyOwnerEdits: true);
+        var bossePlayer = (await bosse.GetFromJsonAsync<GameMatch>($"/api/match/{shared}"))!.Players.Single(p => p.Name == "bosse");
+        Assert.Equal(HttpStatusCode.NoContent, (await bosse.PostAsync($"/api/match/{shared}/player/{bossePlayer.Id}/claim", null)).StatusCode);
+        Assert.Equal((1, 1, 1), await CountRows(annaId));
+
+        Assert.Equal(HttpStatusCode.NoContent, (await _admin.DeleteAsync($"accounts/{annaId}")).StatusCode);
+
+        Assert.Equal((0, 0, 0), await CountRows(annaId));
+        Assert.Equal((1, 2, 1), await CountRows(bosseId));
+        foreach (var device in new[] { anna, otherDevice })
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await device.GetAsync("/api/account/matches")).StatusCode);
+            Assert.Null((await device.GetFromJsonAsync<SessionDto>("/api/account"))!.Account);
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await Login(_app.CreateClient(), "anna")).StatusCode);
+        Assert.Equal(2, (await bosse.GetFromJsonAsync<MyMatchesDto>("/api/account/matches"))!.Matches.Count);
+        var match = (await bosse.GetFromJsonAsync<GameMatch>($"/api/match/{shared}"))!;
+        Assert.Equal((2, true, false), (match.Players.Count, match.CanEdit, match.OnlyOwnerEdits));
+        Assert.Equal(HttpStatusCode.NoContent, (await _admin.DeleteAsync($"accounts/{annaId}")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Accounts_WithTheWrongKey_AreRefused()
+    {
+        var (_, id) = await NewAccount("anna");
+        _admin.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", Key + "x");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _admin.GetAsync("accounts")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _admin.DeleteAsync($"accounts/{id}")).StatusCode);
+        Assert.Equal((1, 0, 0), await CountRows(id));
+    }
+
+    [Theory]
+    [InlineData("00000000-0000-0000-0000-000000000000")]
+    [InlineData("42")]
+    [InlineData("anna@example.com")]
+    [InlineData("%25")]
+    public async Task DeleteAccount_WithUnknownId_ChangesNothing(string id)
+    {
+        var (anna, _) = await NewAccount("anna");
+
+        Assert.Equal(HttpStatusCode.NoContent, (await _admin.DeleteAsync($"accounts/{id}")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await anna.GetAsync("/api/account/matches")).StatusCode);
+    }
+
+    [Fact]
+    public async Task DeletedAccount_WithTheSameNameAgain_StartsEmptyAndIsClosedToTheOldLogin()
+    {
+        var (old, oldId) = await NewAccount("anna");
+        await NewMatch(old, "anna", onlyOwnerEdits: true);
+        var resetToken = await NewResetToken("anna");
+        await _admin.DeleteAsync($"accounts/{oldId}");
+
+        var (created, newId) = await NewAccount("anna");
+
+        Assert.NotEqual(oldId, newId);
+        Assert.Empty((await created.GetFromJsonAsync<MyMatchesDto>("/api/account/matches"))!.Matches);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await old.GetAsync("/api/account/matches")).StatusCode);
+        var reset = new ResetPasswordRequestDto { Email = "anna@example.com", Token = resetToken, NewPassword = "another password" };
+        Assert.Equal(HttpStatusCode.BadRequest, (await old.PostAsJsonAsync("/api/account/reset", reset)).StatusCode);
+        Assert.Equal((1, 0, 0), await CountRows(newId));
+    }
+
+    [Theory]
+    [InlineData("claim", HttpStatusCode.Conflict)]
+    [InlineData("join", HttpStatusCode.Conflict)]
+    [InlineData("protected match", HttpStatusCode.InternalServerError)]
+    [InlineData("password", HttpStatusCode.BadRequest)]
+    public async Task DeleteAccount_DuringARequest_SavesNothingForTheAccount(string kind, HttpStatusCode expected)
+    {
+        var (anna, id) = await NewAccount("anna");
+        var matchId = await NewMatch(_app.CreateClient(), null);
+        var player = (await anna.GetFromJsonAsync<GameMatch>($"/api/match/{matchId}"))!.Players[0];
+        _pause.Start(kind switch
+        {
+            "protected match" => typeof(MatchOwner),
+            "password" => typeof(AppUser),
+            _ => typeof(PlayerLink)
+        });
+
+        var request = Task.Run(() => kind switch
+        {
+            "claim" => anna.PostAsync($"/api/match/{matchId}/player/{player.Id}/claim", null),
+            "join" => anna.PostAsync($"/api/match/{matchId}/join", null),
+            "password" => anna.PostAsJsonAsync("/api/account/password", new ChangePasswordRequestDto { CurrentPassword = "a long password", NewPassword = "another password" }),
+            _ => anna.PostAsJsonAsync("/api/match", new MatchRequestDto { GameName = "Test", PlayerNames = ["anna"], OnlyOwnerEdits = true })
+        });
+        try
+        {
+            await _pause.Reached.WaitAsync(TimeSpan.FromSeconds(15));
+            Assert.Equal(HttpStatusCode.NoContent, (await _admin.DeleteAsync($"accounts/{id}")).StatusCode);
+        }
+        finally
+        {
+            _pause.Release();
+        }
+
+        Assert.Equal(expected, (await request).StatusCode);
+        Assert.Equal((0, 0, 0), await CountRows(id));
+        Assert.Equal(1, (await _admin.GetFromJsonAsync<JsonElement>("status")).GetProperty("usage").GetProperty("matches").GetInt32());
+        Assert.Equal(["Cia", "bosse"], (await anna.GetFromJsonAsync<GameMatch>($"/api/match/{matchId}"))!.Players.Select(p => p.Name));
+    }
+
     private WebApplicationFactory<Program> NewApp(string key) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(host =>
         {
@@ -170,7 +300,7 @@ public class AdminTests : IDisposable
             host.UseSetting("ADMIN_API_KEY", key);
             host.UseSetting("ADMIN_API_PORT", _port.ToString());
             host.ConfigureServices(services =>
-                services.AddDbContext<AppDbContext>(options => options.UseSqlite($"Data Source={_path}")));
+                services.AddDbContext<AppDbContext>(options => options.UseSqlite($"Data Source={_path}").AddInterceptors(_pause)));
         });
 
     private static int FreePort()
@@ -194,5 +324,80 @@ public class AdminTests : IDisposable
         var response = await _app.CreateClient().PostAsJsonAsync("/api/account/register",
             new RegisterRequestDto { Email = $"{userName}@example.com", UserName = userName, Password = "a long password", InviteCode = code });
         return response.StatusCode;
+    }
+
+    private async Task<(HttpClient Client, string Id)> NewAccount(string userName)
+    {
+        Assert.Equal(HttpStatusCode.OK, await Register(userName, null));
+        var client = _app.CreateClient();
+        await Login(client, userName);
+        return (client, await Query(db => db.Users.Where(u => u.UserName == userName).Select(u => u.Id).SingleAsync()));
+    }
+
+    private static Task<HttpResponseMessage> Login(HttpClient client, string userName) =>
+        client.PostAsJsonAsync("/api/account/login", new LoginRequestDto { Email = $"{userName}@example.com", Password = "a long password" });
+
+    private static async Task<string> NewMatch(HttpClient client, string? me, bool onlyOwnerEdits = false)
+    {
+        var response = await client.PostAsJsonAsync("/api/match", new MatchRequestDto
+        {
+            GameName = "Test",
+            PlayerNames = [me is null or "bosse" ? "Cia" : me, "bosse"],
+            MyPlayerName = me,
+            OnlyOwnerEdits = onlyOwnerEdits
+        });
+        return (await response.Content.ReadFromJsonAsync<MatchResponseDto>())!.Id;
+    }
+
+    private async Task<string> NewResetToken(string userName)
+    {
+        using var scope = _app.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserManager<AppUser>>();
+        return await users.GeneratePasswordResetTokenAsync((await users.FindByNameAsync(userName))!);
+    }
+
+    private Task<(int Users, int Links, int Owned)> CountRows(string id) => Query(async db => (
+        await db.Users.CountAsync(u => u.Id == id),
+        await db.PlayerLinks.CountAsync(l => l.UserId == id),
+        await db.MatchOwners.CountAsync(o => o.UserId == id)));
+
+    private async Task<T> Query<T>(Func<AppDbContext, Task<T>> query)
+    {
+        using var scope = _app.Services.CreateScope();
+        return await query(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    private class PauseBeforeSave : SaveChangesInterceptor
+    {
+        private readonly TaskCompletionSource _reached = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _released = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private Type? _entity;
+
+        public Task Reached => _reached.Task;
+
+        public void Start(Type entity) => _entity = entity;
+
+        public void Release() => _released.TrySetResult();
+
+        public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+        {
+            Wait(eventData).GetAwaiter().GetResult();
+            return result;
+        }
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            await Wait(eventData);
+            return result;
+        }
+
+        private Task Wait(DbContextEventData eventData)
+        {
+            if (_entity is null || !eventData.Context!.ChangeTracker.Entries().Any(e => e.State != EntityState.Unchanged && e.Entity.GetType() == _entity))
+                return Task.CompletedTask;
+            _reached.TrySetResult();
+            return _released.Task;
+        }
     }
 }
