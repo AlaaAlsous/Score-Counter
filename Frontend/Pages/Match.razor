@@ -36,48 +36,37 @@ else
                     {
                         <span class="tag">Finished</span>
                     }
-                    else if (_match.PlayersLocked)
+                    else if (_match.PlayersLocked && !IsCardGame)
                     {
                         <span class="tag">Players locked</span>
                     }
                 </div>
                 <p class="match-meta">
-                    <span>@(IsLeekhaMode ? "101 points loses" : _match.HighScoreWins ? "Highest score wins" : "Lowest score wins")</span>
-                    <span>Starts at @_match.StartScore</span>
-                    @if (_match.MaxScore is { } maxScore && !IsLeekhaMode)
+                    @if (!IsCardGame)
+                    {
+                        <span>@(_match.HighScoreWins ? "Highest score wins" : "Lowest score wins")</span>
+                    }
+                    @if (_match.StartScore != 0)
+                    {
+                        <span>Starts at @_match.StartScore</span>
+                    }
+                    @if (_match.MaxScore is { } maxScore && !IsCardGame)
                     {
                         <span>Target @maxScore</span>
                     }
                     <span>@_match.CreatedAt.ToLocalTime().ToString("d MMM yyyy HH:mm")</span>
+                    <span class="match-id" title="Match ID">@_match.Id</span>
                 </p>
             </div>
             <div class="match-share">
-                <span class="match-id" title="Match ID">@_match.Id</span>
-                <button type="button" class="btn btn-outline btn-sm" @onclick="CopyMatchLink"><Icon Name="link" />Copy link</button>
-                <button type="button" class="btn btn-outline btn-sm" @onclick="ShowQrCode"><Icon Name="qr-code" />QR code</button>
+                <button type="button" class="btn btn-outline btn-sm" title="Copy link" aria-label="Copy link" @onclick="CopyMatchLink"><Icon Name="link" /><span class="share-text">Copy link</span></button>
+                <button type="button" class="btn btn-outline btn-sm" title="QR code" aria-label="QR code" @onclick="ShowQrCode"><Icon Name="qr-code" /><span class="share-text">QR code</span></button>
             </div>
         </header>
 
         @if (_match.OnlyOwnerEdits)
         {
             <div class="alert alert-info mode-rules">@(_match.CanEdit ? "Only you can change this match. Others can follow it live." : "You can follow this match live. Only the person who created it can change it.")</div>
-        }
-
-        @if (IsLeekhaMode)
-        {
-            <div class="alert alert-info mode-rules">
-                <img src="images/cards/spade-q.svg" alt="Queen of spades" class="card-inline-img card-inline-spade" /> 13,
-                <img src="images/cards/diamond.svg" alt="Diamond" class="card-inline-img card-inline-diamond" /> 10,
-                <img src="images/cards/heart.svg" alt="Heart" class="card-inline-img card-inline-heart" /> 1.
-                A player who reaches <strong>101</strong> loses. With teams, the whole team loses.
-            </div>
-        }
-        else if (Is41Mode)
-        {
-            <div class="alert alert-info mode-rules">
-                Make your bid and get its points, miss it and lose them. Bids of 5 or more give extra points.
-                @(TwoTeamMode ? "A team wins when one partner reaches 41 and the other is above zero." : "The first player to reach 41 wins.")
-            </div>
         }
 
         @if (IsCardGame && _match.Players.Count > 0 && CanEdit)
@@ -98,9 +87,9 @@ else
         <section>
             <div class="section-row">
                 <h2>Players</h2>
-                @if (IsCardGame && CanEdit)
+                @if (IsEnteringRounds)
                 {
-                    <button type="button" class="btn btn-outline btn-sm adjust-btn" aria-pressed="@(_isAdjusting ? "true" : "false")" @onclick="() => _isAdjusting = !_isAdjusting">@(_isAdjusting ? "Done" : "Adjust points")</button>
+                    <button type="button" class="btn btn-outline btn-sm adjust-btn" aria-expanded="@(_isAdjusting ? "true" : "false")" @onclick="() => _isAdjusting = !_isAdjusting">@(_isAdjusting ? "Done" : "Edit players")</button>
                 }
                 <label class="teams-toggle">
                     Teams
@@ -111,7 +100,7 @@ else
                 </label>
             </div>
 
-            @if (TwoTeamMode)
+            @if (TwoTeamMode && ShowPlayers)
             {
                 <div class="teams-legend">
                     @foreach (var team in TeamNumbers)
@@ -125,7 +114,7 @@ else
                 </div>
             }
 
-            <div class="card">
+            <div class="card" hidden="@(!ShowPlayers)">
                 @if (_match.Players.Count == 0)
                 {
                     <div class="empty-state">
@@ -188,7 +177,7 @@ else
                                         <span class="tag tag-lost">Lost</span>
                                     }
                                 </div>
-                                @if (IsCardGame && !(CanEdit && _isAdjusting))
+                                @if (IsCardGame && !(IsEnteringRounds && _isAdjusting))
                                 {
                                     <div class="player-controls">
                                         <div class="goal-41">
@@ -291,7 +280,7 @@ else
         </section>
 
         <div class="actions-row">
-            @if (CanEdit)
+            @if (CanEdit && !MatchResults.IsDecided(_match))
             {
                 <button type="button" class="btn btn-primary" @onclick="ShowFinishConfirm"><Icon Name="flag" />End match</button>
             }
@@ -306,11 +295,6 @@ else
                 <button type="button" class="btn btn-outline" @onclick="CloneMatch"><Icon Name="copy" />Clone match</button>
             }
         </div>
-
-        @if (!Session.IsLoggedIn)
-        {
-            <p class="login-hint"><a href="/login@(ReturnUrl.Query($"/match/{Id}"))">Log in</a> to save this match in My matches. Matches where nobody has an account are deleted after @MatchLimits.GuestMatchDays days without new scores.</p>
-        }
 
         @if (_rounds.Count > 0)
         {
@@ -369,6 +353,7 @@ else
             <section>
                 <div class="section-row">
                     <h2>Score history</h2>
+                    <button type="button" class="btn btn-outline btn-sm history-btn" aria-expanded="@(_showHistory ? "true" : "false")" @onclick="() => _showHistory = !_showHistory">@(_showHistory ? "Hide" : "Show")</button>
                     @if (CanEdit && !LastIsRound)
                     {
                         var last = _scoreHistory[0];
@@ -377,7 +362,7 @@ else
                         </button>
                     }
                 </div>
-                <div class="history-by-player">
+                <div class="history-by-player" hidden="@(!_showHistory)">
                     @foreach (var group in HistoryByPlayer)
                     {
                         <div class="card">
@@ -399,6 +384,30 @@ else
                     }
                 </div>
             </section>
+        }
+
+        @if (IsLeekhaMode)
+        {
+            <details class="rules">
+                <summary>Rules</summary>
+                <img src="images/cards/spade-q.svg" alt="Queen of spades" class="card-inline-img card-inline-spade" /> 13,
+                <img src="images/cards/diamond.svg" alt="Diamond" class="card-inline-img card-inline-diamond" /> 10,
+                <img src="images/cards/heart.svg" alt="Heart" class="card-inline-img card-inline-heart" /> 1.
+                A player who reaches <strong>101</strong> loses. With teams, the whole team loses.
+            </details>
+        }
+        else if (Is41Mode)
+        {
+            <details class="rules">
+                <summary>Rules</summary>
+                Make your bid and get its points, miss it and lose them. Bids of 5 or more give extra points. The bids must be at least @CardGames.MinBidTotal together.
+                @(TwoTeamMode ? "A team wins when one partner reaches 41 and the other is above zero." : "The first player to reach 41 wins.")
+            </details>
+        }
+
+        @if (!Session.IsLoggedIn)
+        {
+            <p class="login-hint"><a href="/login@(ReturnUrl.Query($"/match/{Id}"))">Log in</a> to save this match in My matches. Matches where nobody has an account are deleted after @MatchLimits.GuestMatchDays days without new scores.</p>
         }
     </div>
 }
@@ -628,7 +637,13 @@ else
 
     private List<RoundDto> _rounds = [];
     private bool _isAdjusting;
+    private bool _showHistory;
     private bool _isSavingRound;
+
+    private bool IsEnteringRounds => IsCardGame && CanEdit && _match!.Players.Count > 0 && !MatchResults.IsDecided(_match);
+
+    // The round already shows the names and scores.
+    private bool ShowPlayers => !IsEnteringRounds || _isAdjusting;
 
     private bool LastIsRound =>
         _rounds.Count > 0 && _scoreHistory.Count > 0 && _rounds[^1].Scores.Any(s => s.EntryId == _scoreHistory[0].Id);

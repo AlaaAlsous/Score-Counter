@@ -15,9 +15,15 @@
             var points = CardGames.Points(Match, entry);
             <li @key="player.Id">
                 <div class="round-player">
-                    <span class="round-name">@player.Name</span>
-                    <span class="round-team">@(Match.TwoTeamMode ? $"Team {MatchResults.TeamNumber(player)} · " : "")has @player.Score</span>
-                    <span class="round-points">@PointsText(entry, points)</span>
+                    <span class="round-who">
+                        <span class="round-name" title="@player.Name">@player.Name</span>
+                        @if (Match.TwoTeamMode)
+                        {
+                            <span class="round-team">Team @MatchResults.TeamNumber(player)</span>
+                        }
+                    </span>
+                    <span class="round-points @(IsLeekha || points < 0 ? "minus" : "")">@PointsText(entry, points)</span>
+                    <span class="round-score" title="Score now">@player.Score</span>
                 </div>
                 @if (IsLeekha)
                 {
@@ -45,13 +51,13 @@
                                 @bid
                                 @if (worth != bid)
                                 {
-                                    <small>@worth p</small>
+                                    <small>@(worth)p</small>
                                 }
                             </button>
                         }
                     </div>
                     <div class="round-result" role="group" aria-label="Result for @player.Name">
-                        <button type="button" class="choice made" disabled="@(entry.Bid == 0)" aria-pressed="@Pressed(_answered.Contains(player.Id) && entry.Made)" @onclick="() => SetResult(entry, true)">Made it</button>
+                        <button type="button" class="choice made" disabled="@(entry.Bid == 0)" aria-pressed="@Pressed(_answered.Contains(player.Id) && entry.Made)" @onclick="() => SetResult(entry, true)">Made</button>
                         <button type="button" class="choice missed" disabled="@(entry.Bid == 0)" aria-pressed="@Pressed(_answered.Contains(player.Id) && !entry.Made)" @onclick="() => SetResult(entry, false)">Missed</button>
                     </div>
                 }
@@ -60,12 +66,12 @@
     </ul>
 
     <div class="round-footer">
+        <button type="button" class="btn btn-primary btn-sm" disabled="@(Hint is not null || IsSaving)" @onclick="Save">Save round</button>
+        <button type="button" class="btn btn-outline btn-sm" disabled="@IsSaving" @onclick="Clear">Clear</button>
         @if (Hint is { } hint)
         {
             <p>@hint</p>
         }
-        <button type="button" class="btn btn-primary" disabled="@(Hint is not null || IsSaving)" @onclick="Save">Save round</button>
-        <button type="button" class="btn btn-outline" disabled="@IsSaving" @onclick="Clear">Clear</button>
     </div>
 </section>
 
@@ -90,7 +96,7 @@
 
     private string? Hint =>
         CardGames.Check(Match, Match.Players.Select(p => Entry(p.Id)).ToList())
-        ?? (!IsLeekha && Match.Players.Any(p => !_answered.Contains(p.Id)) ? "After the round, choose Made it or Missed for every player." : null);
+        ?? (!IsLeekha && Match.Players.Any(p => !_answered.Contains(p.Id)) ? "After the round, choose Made or Missed for every player." : null);
 
     // The phone can close the page between the bids and the end of the round.
     protected override async Task OnInitializedAsync()
@@ -120,7 +126,7 @@
     }
 
     private string PointsText(RoundPlayerDto entry, int points) =>
-        IsLeekha ? $"{points} p" : _answered.Contains(entry.PlayerId) ? points.ToString("+0;−0") : "";
+        IsLeekha ? (points > 0 ? $"+{points}" : "") : _answered.Contains(entry.PlayerId) ? points.ToString("+0;−0") : "";
 
     private static string Pressed(bool isPressed) => isPressed ? "true" : "false";
 

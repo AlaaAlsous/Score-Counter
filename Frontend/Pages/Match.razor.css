@@ -29,13 +29,12 @@
 .match-page {
   display: flex;
   flex-direction: column;
-  gap: 1.5rem;
+  gap: 1.25rem;
 }
 
 .match-header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
   gap: 1rem;
 }
@@ -71,13 +70,12 @@
 
 .match-share {
   display: flex;
-  flex-wrap: wrap;
+  flex-shrink: 0;
   align-items: center;
   gap: 0.5rem;
 }
 
 .match-id {
-  margin-right: 0.25rem;
   color: var(--text-muted);
   font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
   font-size: 0.875rem;
@@ -118,6 +116,28 @@
 
 .mode-rules {
   margin: 0;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.rules {
+  color: var(--text-muted);
+  font-size: 0.925rem;
+}
+
+.rules summary {
+  padding: 0.25rem 0;
+  color: var(--text-soft);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.history-btn {
+  margin-right: auto;
+}
+
+.match-page [hidden] {
+  display: none;
 }
 
 .section-row {
@@ -127,7 +147,7 @@
   justify-content: space-between;
   gap: 0.75rem;
   min-height: 2.25rem;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.5rem;
 }
 
 .section-row h2 {
@@ -186,17 +206,17 @@
 
 .teams-legend {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 
 .team-block {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 0.1rem 1rem;
-  padding: 0.75rem 1rem;
+  gap: 0 0.75rem;
+  padding: 0.4rem 0.75rem;
   border: 1px solid var(--team-border);
   border-radius: var(--radius);
   background: var(--team-bg);
@@ -280,8 +300,8 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 5.5rem auto 2.75rem;
   align-items: center;
-  gap: 0.75rem 1rem;
-  padding: 0.85rem 1rem;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 1rem;
   border-bottom: 1px solid var(--border-color);
 }
 
@@ -298,10 +318,10 @@
 }
 
 .player-name-input {
-  flex: 1 1 9rem;
+  flex: 1 1 6rem;
   min-width: 0;
-  min-height: 2.75rem;
-  padding: 0.4rem 0.6rem;
+  min-height: 2.25rem;
+  padding: 0.25rem 0.5rem;
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
   background: transparent;
@@ -352,8 +372,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 2.25rem;
+  height: 2.25rem;
   padding: 0;
   border: none;
   border-radius: var(--radius);
@@ -370,7 +390,8 @@
 
 .score-actions {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.75rem;
 }
 
 .quick-scores,
@@ -388,9 +409,9 @@
   align-items: center;
   justify-content: center;
   gap: 0.35rem;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0.25rem 0.5rem;
+  min-width: 2.5rem;
+  min-height: 2.25rem;
+  padding: 0.2rem 0.4rem;
   border: 1px solid var(--border-color);
   border-radius: var(--radius);
   background: var(--card-bg);
@@ -443,9 +464,9 @@
 }
 
 .custom-score-input {
-  width: 4.5rem;
+  width: 4rem;
   min-width: 0;
-  min-height: 2.75rem;
+  min-height: 2.25rem;
   padding: 0.25rem 0.4rem;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -481,7 +502,7 @@
 
 .value-buttons {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(8, 1fr);
   gap: 0.4rem;
 }
 
@@ -607,7 +628,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  padding: 1rem;
+  padding: 0.6rem 0.75rem;
 }
 
 .add-player-row {
@@ -830,10 +851,21 @@
 }
 
 @media (max-width: 800px) {
-  .score-actions,
-  .mode-41-row {
-    flex-direction: column;
+  .score-actions {
     gap: 0.4rem;
+  }
+
+  .mode-41-row {
+    gap: 0.4rem;
+  }
+
+  .quick-scores,
+  .custom-score-group {
+    flex: 1 1 auto;
+  }
+
+  .score-btn {
+    min-width: 2.25rem;
   }
 
   .quick-scores .score-btn,
@@ -844,6 +876,7 @@
 
   .custom-score-input {
     flex: 2;
+    width: 3.25rem;
   }
 
   .value-btn {
@@ -857,23 +890,56 @@
     font-size: 1.5rem;
   }
 
-  .match-share {
-    width: 100%;
+  .match-page {
+    gap: 0.9rem;
   }
 
-  .match-share .match-id {
-    flex-basis: 100%;
+  .match-header {
+    gap: 0.5rem;
+  }
+
+  .match-meta {
+    margin-top: 0;
+    font-size: 0.8125rem;
+  }
+
+  .match-id {
+    font-size: 0.8125rem;
   }
 
   .match-share .btn {
-    flex: 1;
+    width: 2.25rem;
+    padding: 0;
   }
 
-  .actions-row .btn {
+  .share-text {
+    display: none;
+  }
+
+  .player-row {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .score-display {
+    font-size: 1.5rem;
+  }
+
+  .match-page > .actions-row {
+    gap: 0.4rem;
+  }
+
+  .match-page > .actions-row .btn {
+    flex: 1 1 auto;
+    min-height: 2.5rem;
+    padding: 0.3rem 0.4rem;
+    font-size: 0.875rem;
+  }
+
+  .popup-box .actions-row .btn {
     flex: 1 1 45%;
   }
 
-  .actions-row .btn:first-child {
+  .popup-box .actions-row .btn:first-child {
     flex-basis: 100%;
   }
 }
@@ -913,7 +979,7 @@
 .rounds th,
 .rounds td {
   overflow: hidden;
-  padding: 0.55rem 0.4rem;
+  padding: 0.35rem 0.4rem;
   border-bottom: 1px solid var(--border-color);
   text-align: center;
   text-overflow: ellipsis;
