@@ -112,6 +112,7 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
 - Högst 500 nya matcher per dag för varje konto. Gäster räknas per IP-adress. Reset och Clone räknas också
 - Högst 600 ändringar i matcher per minut från samma IP-adress
 - Räkningen börjar om när servern startas om
+- Matcher där ingen med konto är med tas bort efter 90 dagar utan nya poäng. Det sker en gång per dygn
 
 ### Poängsystem
 

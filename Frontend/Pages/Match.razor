@@ -268,7 +268,7 @@ else
 
         @if (!Session.IsLoggedIn)
         {
-            <p class="login-hint"><a href="/login@(ReturnUrl.Query($"/match/{Id}"))">Log in</a> to save this match in My matches.</p>
+            <p class="login-hint"><a href="/login@(ReturnUrl.Query($"/match/{Id}"))">Log in</a> to save this match in My matches. Matches where nobody has an account are deleted after @MatchLimits.GuestMatchDays days without new scores.</p>
         }
 
         @if (_scoreHistory.Count > 0)
