@@ -68,6 +68,7 @@ Systemet låter användare:
 - Resultat-popup med vinnare, oavgjort (draw) och fullständig placeringstabell
 - QR-kodsdelning för att gå direkt till matchen
 - Kopiera matchlänk
+- En ruta frågar först när något viktigt försvinner: ta bort en match från listan, ta bort spelare, avsluta, Reset, ångra eller rensa en runda och radera kontot
 - Senaste matcherna visas på startsidan (sparas bara i webbläsaren)
 
 ### Konton och gäster
