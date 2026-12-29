@@ -50,6 +50,7 @@ Systemet låter användare:
 - Spela i lag med lagläge och lagpoäng
 - Spela kortspelen 41 och Leekha med egna regler
 - Följa uppdateringar direkt via SignalR på alla enheter
+- Spela som gäst, eller skapa ett konto och se alla sina matcher
 
 ---
 
@@ -68,6 +69,16 @@ Systemet låter användare:
 - QR-kodsdelning för att gå direkt till matchen
 - Kopiera matchlänk
 - Senaste matcherna visas på startsidan (sparas bara i webbläsaren)
+
+### Konton och gäster
+
+- Gäster kan göra allt i en match utan att logga in
+- Konto med e-post och lösenord; andra ser bara användarnamnet
+- "Add me" när en match skapas, "Join as ..." i en match och "That's me" vid ett namn som redan finns
+- Matcher kopplas aldrig automatiskt efter namn
+- My Matches visar alla kopplade matcher med poäng och resultat, på alla enheter
+- Klonade och återställda matcher behåller kopplingen
+- Glömt lösenord via e-post, byta lösenord och radera kontot
 
 ### Spellägen
 
@@ -135,6 +146,7 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
 - MatchReset
 - PlayerTeamChanged
 - TwoTeamModeChanged
+- PlayerLinksChanged
 
 ---
 
@@ -148,6 +160,7 @@ Projektet är uppdelat i tre huvuddelar:
 - SignalR Hub
 - Entity Framework Core
 - MatchStore
+- ASP.NET Core Identity med inloggning i en HttpOnly-cookie
 - SQLite (development)
 - PostgreSQL (production / Docker)
 - SQL Server (production / Azure)
@@ -195,6 +208,24 @@ Projektet är uppdelat i tre huvuddelar:
 
 ---
 
+#### Konton
+
+- `GET /api/account` → Vem som är inloggad
+- `POST /api/account/register` → Skapa konto
+- `POST /api/account/login` → Logga in
+- `POST /api/account/logout` → Logga ut
+- `POST /api/account/forgot` → Skicka länk för nytt lösenord
+- `POST /api/account/reset` → Välj nytt lösenord med länken
+- `POST /api/account/password` → Byt lösenord
+- `POST /api/account/delete` → Radera kontot
+- `GET /api/account/matches` → Mina matcher
+- `GET /api/match/{id}/links` → Vilken spelare som är jag
+- `POST /api/match/{id}/join` → Gå med i matchen
+- `POST /api/match/{id}/player/{playerId}/claim` → Koppla en spelare till mitt konto
+- `DELETE /api/match/{id}/claim` → Ta bort kopplingen
+
+---
+
 ### SignalR Hub
 
 Endpoint: /matchevents
@@ -237,6 +268,18 @@ Testerna använder en egen tillfällig databas.
 - Produktion med Azure (när `DATABASE_URL` saknas):
   - Azure SQL Server
   - Azure Key Vault (hemlighet: `SqlScoreCounterConnectionString`)
+
+- Konton i produktion:
+
+  | Inställning | Beskrivning |
+  | --- | --- |
+  | `PublicUrl` | Appens adress, för länken i mejlet. Utan den går det inte att återställa lösenord |
+  | `Smtp__UserName` och `Smtp__Password` | Kontot som skickar mejl. För Gmail: adressen och ett applösenord |
+  | `Smtp__Host`, `Smtp__Port`, `Smtp__From` | Behövs bara för andra än Gmail |
+  | `ClientIpHeader` | Headern där en proxy skickar besökarens IP-adress, till exempel `CF-Connecting-IP`. Utan den delar alla på gränsen för inloggningsförsök |
+
+  Inloggning kräver https i produktion (localhost går också bra). Utan SMTP skrivs länken i loggen under utveckling.
+- Nya tabeller läggs till automatiskt i en databas som redan finns. Nya kolumner i gamla tabeller gör det inte.
 
 ## Köra med Docker och PostgreSQL
 
