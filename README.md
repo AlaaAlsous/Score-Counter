@@ -60,7 +60,7 @@ Systemet låter användare:
 
 - Skapa match med valfritt spelnamn
 - Sätta max antal spelare (med validering)
-- Sätta målpoäng (Max Score) som visas på matchen
+- Sätta målpoäng (Target score) som visas på matchen
 - Låsa möjligheten att lägga till fler spelare
 - Avsluta match
 - Klona match (behåller spelare, inställningar och poäng)
@@ -84,8 +84,8 @@ Systemet låter användare:
 ### Spellägen
 
 - **Vanligt läge:** välj om högst eller lägst poäng vinner, med valfri målpoäng
-- **41-läge** (Max Score 41): kräver exakt 4 spelare; varje spelare väljer mellan 2, 3, 4, 10, 12, 14 och 27
-- **Leekha-läge** (Max Score 101): kräver exakt 4 spelare som räknar poäng var för sig (spader dam = 13, ruter = 10, hjärter = 1); den som når 101 förlorar
+- **41-läge** (väljs under Game): kräver exakt 4 spelare; varje spelare väljer mellan 2, 3, 4, 10, 12, 14 och 27
+- **Leekha-läge** (väljs under Game): kräver exakt 4 spelare som räknar poäng var för sig (spader dam = 13, ruter = 10, hjärter = 1); den som når 101 förlorar
 
 I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
 
@@ -130,8 +130,9 @@ I 41- och Leekha-läget låses antalet spelare automatiskt till 4.
 - Responsiv design (mobil, tablet, desktop)
 - Kan installeras som app på mobil och dator
 - Global loading spinner vid alla HTTP-anrop
-- Statusmeddelanden i färgad bar
-- Score-knappar med anpassat mörkt tema
+- Korta statusmeddelanden längst ner på skärmen
+- Stora poängknappar som är lätta att träffa på mobilen
+- Ikoner från [Lucide](https://lucide.dev) (ISC-licens)
 
 ### Realtid (SignalR)
 
