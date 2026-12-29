@@ -79,7 +79,8 @@ Systemet låter användare:
 - My Matches visar alla kopplade matcher med poäng och resultat, på alla enheter
 - Klonade och återställda matcher behåller kopplingen
 - Den som är inloggad kan skapa en skyddad match som bara hen kan ändra. Andra med länken kan följa den live. Raderas kontot blir matchen öppen för ändringar igen
-- Glömt lösenord via e-post, byta lösenord och radera kontot
+- Glömt lösenord via e-post, byta lösenord och radera kontot. Ett bytt lösenord loggar ut de andra enheterna direkt
+- När ett konto raderas försvinner e-posten, inloggningen och kopplingarna till matcherna. Själva matcherna och spelarnas namn är kvar för de andra
 - Nya konton kan vara öppna, kräva inbjudningskod eller vara stängda (styrs från App Admin)
 
 ### Spellägen
@@ -294,7 +295,7 @@ Testerna använder en egen tillfällig databas.
   | `ClientIpHeader` | Headern där en proxy skickar besökarens IP-adress, till exempel `CF-Connecting-IP`. Utan den delar alla på gränserna för inloggningsförsök, nya matcher och ändringar |
   | `ADMIN_API_KEY` | Valfritt, nyckeln för App Admin (minst 32 tecken). Utan den är admin-delen avstängd |
 
-  Med `ADMIN_API_KEY` startar en admin-del på port `8090`. Där kan App Admin se antal konton och matcher, öppna eller stänga för nya konton och skapa inbjudningskoder som fungerar en gång i 7 dagar. Porten får aldrig öppnas mot internet.
+  Med `ADMIN_API_KEY` startar en admin-del på port `8090`. Där kan App Admin se antal konton och matcher, öppna eller stänga för nya konton och skapa inbjudningskoder som fungerar en gång i 7 dagar. App Admin kan också se varje kontos e-post och när det skapades, men aldrig lösenord eller matcher, och ta bort konton. Då loggas personen ut direkt på alla enheter. Porten får aldrig öppnas mot internet.
 
   Inloggning kräver https i produktion (localhost går också bra). Utan SMTP skrivs länken i loggen under utveckling.
 - Nya tabeller läggs till automatiskt i en databas som redan finns. Nya kolumner i gamla tabeller gör det inte.
