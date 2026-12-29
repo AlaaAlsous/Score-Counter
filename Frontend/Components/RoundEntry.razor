@@ -87,9 +87,18 @@
     <div class="round-footer">
         <p role="status">@(Hint ?? "Ready to save.")</p>
         <button type="button" class="btn btn-primary btn-sm save-round" disabled="@(Hint is not null || IsSaving)" @onclick="Save">Save round</button>
-        <button type="button" class="btn btn-outline btn-sm" disabled="@IsSaving" @onclick="Clear">Clear</button>
+        <button type="button" class="btn btn-outline btn-sm" disabled="@(IsSaving || !HasEntries)" @onclick="() => _isConfirmingClear = true">Clear</button>
     </div>
 </section>
+
+@if (_isConfirmingClear)
+{
+    <ConfirmDialog Title="Clear the round?"
+                   Text="@($"Everything you have filled in for round {Number} is removed. Saved rounds are not changed.")"
+                   ConfirmText="Yes, clear"
+                   OnConfirm="Clear"
+                   OnCancel="() => _isConfirmingClear = false" />
+}
 
 @code {
     [Parameter, EditorRequired] public GameMatch Match { get; set; } = null!;
@@ -101,9 +110,11 @@
 
     private List<RoundPlayerDto> _entries = [];
     private HashSet<Guid> _answered = [];
+    private bool _isConfirmingClear;
 
     private bool IsLeekha => Match.MaxScore == CardGames.Leekha;
     private string StorageKey => $"match_{Match.Id}_round";
+    private bool HasEntries => _entries.Any(e => e.Bid > 0 || e.Hearts > 0 || e.HasQueen || e.HasTen);
     private int BidTotal => _entries.Sum(e => e.Bid);
     private int HeartsLeft => CardGames.Hearts - _entries.Sum(e => e.Hearts);
     private bool AllHaveBid => Match.Players.All(p => Entry(p.Id).Bid > 0);
@@ -194,6 +205,7 @@
 
     private Task Clear()
     {
+        _isConfirmingClear = false;
         _entries.Clear();
         _answered.Clear();
         return SaveDraft();

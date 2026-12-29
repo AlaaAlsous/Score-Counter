@@ -298,7 +298,7 @@ else
 
             @if (_match.CanEdit)
             {
-                <button type="button" class="btn btn-outline" @onclick="ResetMatch"><Icon Name="rotate-ccw" />Reset match</button>
+                <button type="button" class="btn btn-outline" @onclick="ShowResetConfirm"><Icon Name="rotate-ccw" />Reset match</button>
                 <button type="button" class="btn btn-outline" @onclick="CloneMatch"><Icon Name="copy" />Clone match</button>
             }
         </div>
@@ -311,7 +311,7 @@ else
                     <h2>Rounds</h2>
                     @if (CanEdit && LastIsRound)
                     {
-                        <button type="button" class="btn btn-outline btn-sm undo-btn" disabled="@_isUndoing" @onclick="() => UndoRound(lastRound.Number)">
+                        <button type="button" class="btn btn-outline btn-sm undo-btn" disabled="@_isUndoing" @onclick="() => ShowUndoRoundConfirm(lastRound.Number)">
                             <Icon Name="undo-2" />Undo round @lastRound.Number
                         </button>
                     }
@@ -444,18 +444,14 @@ else
     }
 </div>
 
-@if (_showFinishConfirmPopup)
+@if (_confirmation is { } confirmation)
 {
-    <div class="popup-backdrop">
-        <div class="popup-box" role="dialog" aria-modal="true" aria-labelledby="finish-title">
-            <h2 id="finish-title">End match?</h2>
-            <p>No changes can be made after the match has ended.</p>
-            <div class="actions-row">
-                <button type="button" class="btn btn-primary" @onclick="FinishMatch">Yes, end</button>
-                <button type="button" class="btn btn-outline" @onclick="CloseFinishConfirm">No, go back</button>
-            </div>
-        </div>
-    </div>
+    <ConfirmDialog Title="@confirmation.Title"
+                   Text="@confirmation.Text"
+                   ConfirmText="@confirmation.ConfirmText"
+                   IsDanger="confirmation.IsDanger"
+                   OnConfirm="Confirm"
+                   OnCancel="() => _confirmation = null" />
 }
 
 @if (_showQrPopup)
@@ -472,20 +468,6 @@ else
             </div>
             <span class="match-id">@_match?.Id</span>
             <button type="button" class="btn btn-outline" @onclick="CloseQrPopup">Close</button>
-        </div>
-    </div>
-}
-
-@if (_showRemoveConfirmPopup && _playerToRemove is not null)
-{
-    <div class="popup-backdrop">
-        <div class="popup-box" role="dialog" aria-modal="true" aria-labelledby="remove-title">
-            <h2 id="remove-title">Remove player?</h2>
-            <p><strong>@_playerToRemove.Name</strong> and all their score history will be deleted.</p>
-            <div class="actions-row">
-                <button type="button" class="btn btn-danger" @onclick="ConfirmRemovePlayer">Yes, remove</button>
-                <button type="button" class="btn btn-outline" @onclick="CloseRemoveConfirm">No, go back</button>
-            </div>
         </div>
     </div>
 }
@@ -632,12 +614,11 @@ else
     private bool _isLoading = true;
     private bool _showErrorPopup;
     private bool _showResultsPopup;
-    private bool _showFinishConfirmPopup;
     private string _errorMessage = string.Empty;
     private string _newPlayerName = string.Empty;
     private string _statusMessage = string.Empty;
-    private bool _showRemoveConfirmPopup;
-    private GamePlayer? _playerToRemove;
+    private record Confirmation(string Title, string Text, string ConfirmText, Func<Task> Action, bool IsDanger = true);
+    private Confirmation? _confirmation;
     private bool _showQrPopup;
     private string _qrCodeSvg = string.Empty;
     private Dictionary<Guid, int> _customScoreAmounts = new();
@@ -1092,7 +1073,7 @@ else
             _showErrorPopup = false;
             _errorMessage = string.Empty;
             _showResultsPopup = false;
-            _showFinishConfirmPopup = false;
+            _confirmation = null;
 
             _match = await Http.GetFromJsonAsync<GameMatch>($"/api/match/{Id}");
             _scoreHistory = await Http.GetFromJsonAsync<List<ScoreEntry>>($"/api/match/{Id}/history") ?? new();
@@ -1266,15 +1247,21 @@ else
         _showResultsPopup = false;
     }
 
-    private void ShowFinishConfirm()
+    private async Task Confirm()
     {
-        _showFinishConfirmPopup = true;
+        if (_confirmation is not { } confirmed) return;
+        _confirmation = null;
+        await confirmed.Action();
     }
 
-    private void CloseFinishConfirm()
-    {
-        _showFinishConfirmPopup = false;
-    }
+    private void ShowFinishConfirm() => _confirmation = new(
+        "End match?", "No changes can be made after the match has ended.", "Yes, end", FinishMatch, IsDanger: false);
+
+    private void ShowResetConfirm() => _confirmation = new(
+        "Reset match?", "A new match starts from the beginning with the same players, and everyone who has this match open is moved to it. The old match stays under its own link.", "Yes, reset", ResetMatch);
+
+    private void ShowUndoRoundConfirm(int number) => _confirmation = new(
+        $"Undo round {number}?", "The points from the round are removed for all players.", "Yes, undo", () => UndoRound(number));
 
     private async Task FinishMatch()
     {
@@ -1282,7 +1269,6 @@ else
 
         if (response.IsSuccessStatusCode)
         {
-            _showFinishConfirmPopup = false;
             await LoadMatch();
             ShowResults();
         }
@@ -1354,25 +1340,11 @@ else
         }
     }
 
-    private void ShowRemoveConfirm(GamePlayer player)
-    {
-        _playerToRemove = player;
-        _showRemoveConfirmPopup = true;
-    }
+    private void ShowRemoveConfirm(GamePlayer player) => _confirmation = new(
+        "Remove player?", $"{player.Name} and all their score history will be deleted.", "Yes, remove", () => RemovePlayer(player));
 
-    private void CloseRemoveConfirm()
+    private async Task RemovePlayer(GamePlayer player)
     {
-        _showRemoveConfirmPopup = false;
-        _playerToRemove = null;
-    }
-
-    private async Task ConfirmRemovePlayer()
-    {
-        if (_playerToRemove is null) return;
-        var player = _playerToRemove;
-        _showRemoveConfirmPopup = false;
-        _playerToRemove = null;
-
         var response = await Http.DeleteAsync($"/api/match/{Id}/player/{player.Id}");
 
         if (response.IsSuccessStatusCode)

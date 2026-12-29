@@ -59,7 +59,7 @@
         </div>
         <div class="card-body">
             <p>Your account and your match history are deleted. The matches stay for the other players, with your player name.</p>
-            <form class="account-form" @onsubmit="Delete">
+            <form class="account-form" @onsubmit="() => _isConfirmingDelete = true">
                 <label for="deletePassword">Password</label>
                 <input id="deletePassword" class="form-input" type="password" autocomplete="off" required maxlength="@AccountLimits.PasswordMaxLength" @bind="_deletePassword" />
 
@@ -74,6 +74,15 @@
     </div>
 }
 
+@if (_isConfirmingDelete)
+{
+    <ConfirmDialog Title="Delete your account?"
+                   Text="Your account and your match history are deleted for good. This cannot be undone."
+                   ConfirmText="Yes, delete my account"
+                   OnConfirm="Delete"
+                   OnCancel="() => _isConfirmingDelete = false" />
+}
+
 @code {
     private ChangePasswordRequestDto _password = new();
     private string _deletePassword = string.Empty;
@@ -82,6 +91,7 @@
     private string? _deleteError;
     private bool _isPasswordChanged;
     private bool _isBusy;
+    private bool _isConfirmingDelete;
 
     protected override async Task OnInitializedAsync()
     {
@@ -117,6 +127,7 @@
 
     private async Task Delete()
     {
+        _isConfirmingDelete = false;
         if (_isBusy) return;
         _isBusy = true;
         _deleteError = await Session.Delete(_deletePassword);
