@@ -1356,3 +1356,42 @@
   }
 }
 
+
+.you-tag {
+  padding: 0.1rem 0.5rem;
+  border-radius: var(--radius-sm);
+  background: var(--primary-light);
+  color: var(--primary);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.claim-btn {
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.claim-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.join-btn {
+  margin-top: 0.75rem;
+}
+
+.login-hint {
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.login-hint a {
+  color: var(--primary);
+}

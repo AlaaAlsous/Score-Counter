@@ -1,0 +1,55 @@
+@page "/login"
+@using Frontend.Services
+@using Shared
+@inject Session Session
+@inject NavigationManager Nav
+
+<PageTitle>Log in</PageTitle>
+
+<div class="card account-card">
+    <div class="card-header">
+        <h3>🔑 Log in</h3>
+    </div>
+    <div class="card-body">
+        <form class="account-form" @onsubmit="Submit">
+            <label for="email">Email</label>
+            <input id="email" class="form-input" type="email" autocomplete="username" required maxlength="@AccountLimits.EmailLength" @bind="_request.Email" />
+
+            <label for="password">Password</label>
+            <input id="password" class="form-input" type="password" autocomplete="current-password" required maxlength="@AccountLimits.PasswordMaxLength" @bind="_request.Password" />
+
+            @if (_error is not null)
+            {
+                <div class="alert alert-danger" role="alert">@_error</div>
+            }
+
+            <button type="submit" class="btn btn-primary" disabled="@_isBusy">Log in</button>
+        </form>
+        <p class="account-links"><a href="/forgot-password">Forgot your password?</a></p>
+        <p class="account-links">No account? <a href="/register@(ReturnUrl.Query(Return))">Create one</a>. You can also play without an account.</p>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? Return { get; set; }
+
+    private readonly LoginRequestDto _request = new();
+    private string? _error;
+    private bool _isBusy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.EnsureLoaded();
+        if (Session.IsLoggedIn) Nav.NavigateTo(ReturnUrl.Safe(Return), replace: true);
+    }
+
+    private async Task Submit()
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        _error = await Session.Login(_request);
+        _isBusy = false;
+        if (_error is null) Nav.NavigateTo(ReturnUrl.Safe(Return), replace: true);
+    }
+}

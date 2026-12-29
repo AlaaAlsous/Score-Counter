@@ -1,0 +1,60 @@
+@page "/register"
+@using Frontend.Services
+@using Shared
+@inject Session Session
+@inject NavigationManager Nav
+
+<PageTitle>Create account</PageTitle>
+
+<div class="card account-card">
+    <div class="card-header">
+        <h3>👤 Create account</h3>
+    </div>
+    <div class="card-body">
+        <form class="account-form" @onsubmit="Submit">
+            <label for="email">Email</label>
+            <input id="email" class="form-input" type="email" autocomplete="username" required maxlength="@AccountLimits.EmailLength" @bind="_request.Email" />
+            <p class="form-hint">You log in with it. Other players never see it.</p>
+
+            <label for="userName">Username</label>
+            <input id="userName" class="form-input" autocomplete="nickname" required minlength="@AccountLimits.UserNameMinLength" maxlength="@AccountLimits.UserNameMaxLength" @bind="_request.UserName" />
+            <p class="form-hint">This is the name others see in matches.</p>
+
+            <label for="password">Password</label>
+            <input id="password" class="form-input" type="password" autocomplete="new-password" required minlength="@AccountLimits.PasswordMinLength" maxlength="@AccountLimits.PasswordMaxLength" @bind="_request.Password" />
+            <p class="form-hint">At least @AccountLimits.PasswordMinLength characters.</p>
+
+            @if (_error is not null)
+            {
+                <div class="alert alert-danger" role="alert">@_error</div>
+            }
+
+            <button type="submit" class="btn btn-primary" disabled="@_isBusy">Create account</button>
+        </form>
+        <p class="account-links">Already have an account? <a href="/login@(ReturnUrl.Query(Return))">Log in</a></p>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    public string? Return { get; set; }
+
+    private readonly RegisterRequestDto _request = new();
+    private string? _error;
+    private bool _isBusy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.EnsureLoaded();
+        if (Session.IsLoggedIn) Nav.NavigateTo(ReturnUrl.Safe(Return), replace: true);
+    }
+
+    private async Task Submit()
+    {
+        if (_isBusy) return;
+        _isBusy = true;
+        _error = await Session.Register(_request);
+        _isBusy = false;
+        if (_error is null) Nav.NavigateTo(ReturnUrl.Safe(Return), replace: true);
+    }
+}

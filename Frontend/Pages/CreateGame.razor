@@ -1,6 +1,9 @@
 ﻿@page "/"
 @using Shared
+@using Frontend.Services
+@implements IDisposable
 @inject HttpClient Http
+@inject Session Session
 @inject NavigationManager NavManager
 
     <PageTitle>Create Match</PageTitle>
@@ -69,13 +72,18 @@
                 </button>
             </div>
 
+            @if (Session.Account is { } account && _myPlayerName is null && (_playerNames.Count < _maxPlayers || _maxPlayers <= 0))
+            {
+                <button type="button" class="btn btn-outline btn-sm add-me-btn" @onclick="() => AddMe(account.UserName)">+ Add me (@account.UserName)</button>
+            }
+
             @if (_playerNames.Count > 0)
             {
                 <ul class="player-list">
                     @foreach (var name in _playerNames)
                     {
                         <li>
-                            @name
+                            @name@(name == _myPlayerName ? " (you)" : "")
                             <span class="remove-player-btn" @onclick="() => RemovePlayer(name)" @onclick:preventDefault @onclick:stopPropagation="true" title="Remove">✕</span>
                         </li>
                     }
@@ -124,6 +132,7 @@
     int _maxPlayers = 4;
     bool _playersLocked;
     int? _maxScore;
+    string? _myPlayerName;
     private bool _showErrorPopup = false;
     private string _errorMessage = string.Empty;
 
@@ -164,6 +173,31 @@
                 _maxPlayers = value;
             }
         }
+    }
+
+    protected override void OnInitialized()
+    {
+        Session.OnChanged += SessionChanged;
+    }
+
+    public void Dispose()
+    {
+        Session.OnChanged -= SessionChanged;
+    }
+
+    private void SessionChanged()
+    {
+        _myPlayerName = null;
+        StateHasChanged();
+    }
+
+    private void AddMe(string userName)
+    {
+        _myPlayerName = _playerNames.FirstOrDefault(n => n.Equals(userName, StringComparison.OrdinalIgnoreCase));
+        if (_myPlayerName is not null) return;
+
+        _playerNames.Add(userName);
+        _myPlayerName = userName;
     }
 
     void AddPlayer()
@@ -231,7 +265,8 @@
             PlayersLocked = _playersLocked,
             StartScore = _startScore,
             MaxScore = _maxScore,
-            PlayerNames = _playerNames
+            PlayerNames = _playerNames,
+            MyPlayerName = _myPlayerName
         };
 
         var response = await Http.PostAsJsonAsync("api/match", game);
@@ -259,6 +294,7 @@
     void RemovePlayer(string name)
     {
         _playerNames.Remove(name);
+        if (name == _myPlayerName) _myPlayerName = null;
     }
 
     void HandleKey(KeyboardEventArgs e)

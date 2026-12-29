@@ -1,0 +1,97 @@
+@page "/my-matches"
+@using System.Net
+@using Frontend.Services
+@using Shared
+@inject HttpClient Http
+@inject Session Session
+@inject NavigationManager Nav
+
+<PageTitle>My Matches</PageTitle>
+
+<div class="card my-matches-card">
+    <div class="card-header">
+        <h3>🏅 My Matches</h3>
+    </div>
+    @if (_error is not null)
+    {
+        <div class="card-body">
+            <div class="alert alert-danger" role="alert">@_error</div>
+            <button type="button" class="btn btn-primary" @onclick="LoadMore">Try again</button>
+        </div>
+    }
+    else if (_isLoading && _matches.Count == 0)
+    {
+        <p class="my-matches-empty">Loading...</p>
+    }
+    else if (_matches.Count == 0)
+    {
+        <p class="my-matches-empty">No matches yet. Create one and choose "Add me", or open a match and choose "That's me" next to your name.</p>
+    }
+
+    @if (_matches.Count > 0)
+    {
+        <ul class="my-matches">
+            @foreach (var match in _matches)
+            {
+                <li @key="match.Id">
+                    <a class="my-match" href="/match/@match.Id">
+                        <span class="my-match-text">
+                            <span class="my-match-name">@match.GameName</span>
+                            <span class="my-match-info">@match.CreatedAt.ToLocalTime().ToString("d MMM yyyy HH:mm") · @match.PlayerCount @(match.PlayerCount == 1 ? "player" : "players")</span>
+                            <span class="my-match-info">@(match.IsFinished ? match.Outcome : $"You play as {match.PlayerName}")</span>
+                        </span>
+                        <span class="my-match-side">
+                            <span class="my-match-score">@match.Score</span>
+                            <span class="my-match-result my-match-result-@ResultClass(match)">@ResultText(match)</span>
+                        </span>
+                    </a>
+                </li>
+            }
+        </ul>
+        @if (_hasMore && _error is null)
+        {
+            <div class="my-matches-more">
+                <button type="button" class="btn btn-outline" disabled="@_isLoading" @onclick="LoadMore">Show more</button>
+            </div>
+        }
+    }
+</div>
+
+@code {
+    private readonly List<MyMatchDto> _matches = [];
+    private string? _error;
+    private bool _hasMore;
+    private bool _isLoading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Session.EnsureLoaded();
+        await LoadMore();
+    }
+
+    private async Task LoadMore()
+    {
+        _isLoading = true;
+        var response = await Http.GetAsync($"api/account/matches?skip={_matches.Count}");
+        _isLoading = false;
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            Session.Expired();
+            Nav.NavigateTo("/login" + ReturnUrl.Query("/my-matches"), replace: true);
+            return;
+        }
+
+        _error = response.IsSuccessStatusCode ? null : await response.ReadError();
+        if (_error is not null) return;
+
+        var page = await response.Content.ReadFromJsonAsync<MyMatchesDto>();
+        // A match created since the last page moves the others, so one can come twice.
+        _matches.AddRange(page!.Matches.Where(m => _matches.All(known => known.Id != m.Id)));
+        _hasMore = page.HasMore;
+    }
+
+    private static string ResultText(MyMatchDto match) =>
+        !match.IsFinished ? "Ongoing" : match.Result == PlayerResult.None ? "Finished" : match.Result.ToString();
+
+    private static string ResultClass(MyMatchDto match) => ResultText(match).ToLowerInvariant();
+}

@@ -6,6 +6,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject RecentMatches RecentMatches
+@inject Session Session
 
 @using Microsoft.AspNetCore.SignalR.Client
 @using QRCoder
@@ -174,6 +175,15 @@ else
                                             {
                                                 <span class="team-tag team-tag-@((TeamNumber(player) - 1) % 4)">Team @TeamNumber(player)</span>
                                             }
+                                        }
+                                        @if (_links?.MyPlayerId == player.Id)
+                                        {
+                                            <span class="you-tag">You</span>
+                                            <button type="button" class="claim-btn" disabled="@_isLinking" @onclick="Unclaim">Not me</button>
+                                        }
+                                        else if (_links is { MyPlayerId: null } && !_links.LinkedPlayerIds.Contains(player.Id))
+                                        {
+                                            <button type="button" class="claim-btn" disabled="@_isLinking" @onclick="() => Claim(player)">That's me</button>
                                         }
                                         @if (HasWon41(player))
                                         {
@@ -358,8 +368,17 @@ else
                         <input class="form-input" maxlength="@MatchLimits.PlayerNameLength" @bind="_newPlayerName" @onkeyup="HandleKey" placeholder="Player name" />
                         <button type="button" class="btn btn-primary" @onclick="AddPlayer">Add</button>
                     </div>
+                    @if (_links is { MyPlayerId: null } && Session.Account is { } account)
+                    {
+                        <button type="button" class="btn btn-outline join-btn" disabled="@_isLinking" @onclick="Join">Join as @account.UserName</button>
+                    }
                 </div>
             </div>
+        }
+
+        @if (!Session.IsLoggedIn)
+        {
+            <p class="login-hint"><a href="/login@(ReturnUrl.Query($"/match/{Id}"))">Log in</a> to save this match in My Matches.</p>
         }
 
         <div class="actions-row">
@@ -449,7 +468,7 @@ else
             {
                 @if (IsLeekhaMode && TwoTeamMode)
                 {
-                    var result = GetLeekhaResult();
+                    var result = MatchResults.LeekhaTeams(_match);
                     <div class="winner-box">
                         @if (result.IsDraw)
                         {
@@ -608,6 +627,8 @@ else
     private string _qrCodeSvg = string.Empty;
     private Dictionary<Guid, int> _customScoreAmounts = new();
     private List<ScoreEntry> _scoreHistory = new();
+    private MatchLinksDto? _links;
+    private bool _isLinking;
 
     private readonly int[] _41Values = [2, 3, 4, 10, 12, 14, 27];
     private readonly Dictionary<Guid, int> _selectedValues = new();
@@ -684,49 +705,6 @@ else
 
     private int TeamScore(int team) =>
         TeamPlayers(team).Sum(p => p.Score);
-
-    private LeekhaResult GetLeekhaResult()
-    {
-        var teams = TeamNumbers.ToList();
-        if (teams.Count == 0)
-            return new LeekhaResult { Message = "There are no teams yet." };
-
-        var bustedTeams = teams.Where(t => TeamPlayers(t).Any(p => p.Score >= 101)).ToList();
-
-        if (bustedTeams.Count == 0)
-            return new LeekhaResult { Message = "No team has reached 101 points!" };
-
-        if (bustedTeams.Count == 1)
-        {
-            var loser = bustedTeams[0];
-            var winner = teams.FirstOrDefault(t => t != loser);
-            return new LeekhaResult
-            {
-                WinnerTeams = winner == 0 ? new List<int>() : new List<int> { winner },
-                Message = winner == 0
-                    ? $"Team {loser} reached 101 and loses."
-                    : $"Team {loser} reached 101 and loses — Team {winner} wins!"
-            };
-        }
-
-        var minTotal = bustedTeams.Min(TeamScore);
-        var tiedTeams = bustedTeams.Where(t => TeamScore(t) == minTotal).ToList();
-        return new LeekhaResult
-        {
-            WinnerTeams = tiedTeams,
-            Message = tiedTeams.Count > 1
-                ? $"Several teams reached 101 and tied at {minTotal} points - it's a draw!"
-                : $"Several teams reached 101 - Team {tiedTeams[0]} wins with the lowest total ({minTotal} points)."
-        };
-    }
-
-    private class LeekhaResult
-    {
-        public List<int> WinnerTeams { get; set; } = new();
-        public bool HasWinner => WinnerTeams.Count > 0;
-        public bool IsDraw => WinnerTeams.Count > 1;
-        public string Message { get; set; } = string.Empty;
-    }
 
     private List<GamePlayer> GetLeekhaLosers()
     {
@@ -869,6 +847,13 @@ else
         _hub.On<string>("PlayerRemoved", _ =>
             InvokeAsync(LoadMatch));
 
+        _hub.On("PlayerLinksChanged", () =>
+            InvokeAsync(async () =>
+            {
+                await LoadLinks();
+                StateHasChanged();
+            }));
+
         _hub.On("MatchFinished", () =>
             InvokeAsync(LoadMatch));
 
@@ -1003,6 +988,7 @@ else
             _scoreHistory = await Http.GetFromJsonAsync<List<ScoreEntry>>($"/api/match/{Id}/history") ?? new();
 
             await LoadSelectedValues();
+            await LoadLinks();
 
             if (_match is null)
             {
@@ -1032,12 +1018,46 @@ else
             var history = await Http.GetFromJsonAsync<List<ScoreEntry>>($"/api/match/{Id}/history");
             _match = match;
             _scoreHistory = history ?? new();
+            await LoadLinks();
             StateHasChanged();
         }
         catch (HttpRequestException)
         {
             ShowError("Could not update the match. Reload the page.");
         }
+    }
+
+    private async Task LoadLinks()
+    {
+        await Session.EnsureLoaded();
+        if (!Session.IsLoggedIn)
+        {
+            _links = null;
+            return;
+        }
+
+        var response = await Http.GetAsync($"/api/match/{Id}/links");
+        if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized) Session.Expired();
+        _links = response.IsSuccessStatusCode ? await response.Content.ReadFromJsonAsync<MatchLinksDto>() : null;
+    }
+
+    private Task Claim(GamePlayer player) =>
+        ChangeLink(() => Http.PostAsync($"/api/match/{Id}/player/{player.Id}/claim", null));
+
+    private Task Unclaim() =>
+        ChangeLink(() => Http.DeleteAsync($"/api/match/{Id}/claim"));
+
+    private Task Join() =>
+        ChangeLink(() => Http.PostAsync($"/api/match/{Id}/join", null));
+
+    private async Task ChangeLink(Func<Task<HttpResponseMessage>> send)
+    {
+        _isLinking = true;
+        var response = await send();
+        await LoadLinks();
+        _isLinking = false;
+        if (!response.IsSuccessStatusCode && Session.IsLoggedIn)
+            ShowError(await response.ReadError());
     }
 
     private void ShowError(string message)

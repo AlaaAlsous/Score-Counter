@@ -1,0 +1,92 @@
+.my-matches-card {
+  max-width: 640px;
+  margin: 0 auto;
+}
+
+.my-matches {
+  list-style: none;
+  padding: 0.5rem;
+  margin: 0;
+}
+
+.my-match {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  color: var(--text-color);
+  text-decoration: none;
+  transition: background var(--transition);
+}
+
+.my-match:hover {
+  background: var(--primary-light);
+}
+
+.my-match:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.my-match-text {
+  min-width: 0;
+}
+
+.my-match-name,
+.my-match-info {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.my-match-name {
+  font-weight: 600;
+}
+
+.my-match-info {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.my-match-side {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.my-match-score {
+  display: block;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.my-match-result {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.my-match-result-won {
+  color: var(--success);
+}
+
+.my-match-result-lost {
+  color: var(--danger);
+}
+
+.my-match-result-ongoing {
+  color: var(--primary);
+}
+
+.my-matches-empty {
+  padding: 1.5rem;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.my-matches-more {
+  padding: 0.5rem 1.5rem 1.5rem;
+  text-align: center;
+}

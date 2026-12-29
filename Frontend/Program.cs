@@ -9,6 +9,7 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 
 builder.Services.AddSingleton<LoadingState>();
 builder.Services.AddScoped<RecentMatches>();
+builder.Services.AddScoped<Session>();
 builder.Services.AddScoped(sp =>
 {
     var handler = new LoadingHandler(sp.GetRequiredService<LoadingState>())

@@ -1,4 +1,7 @@
-﻿@inject IJSRuntime JS
+﻿@using Frontend.Services
+@implements IDisposable
+@inject IJSRuntime JS
+@inject Session Session
 
 <div class="top-row">
     <a class="navbar-brand" href="">Score Counter</a>
@@ -19,6 +22,27 @@
                 🎮 Go to Match
             </NavLink>
         </div>
+        @if (Session.Account is { } account)
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="/my-matches">
+                    🏅 My Matches
+                </NavLink>
+            </div>
+            <div class="nav-item">
+                <NavLink class="nav-link" href="/account">
+                    👤 @account.UserName
+                </NavLink>
+            </div>
+        }
+        else
+        {
+            <div class="nav-item">
+                <NavLink class="nav-link" href="/login">
+                    🔑 Log in
+                </NavLink>
+            </div>
+        }
         <div class="nav-item">
             <NavLink class="nav-link" href="/about">
                 ℹ️ About
@@ -42,6 +66,17 @@
     {
         var theme = await JS.InvokeAsync<string>("getCurrentTheme");
         _isDark = theme == "dark";
+        await Session.EnsureLoaded();
+    }
+
+    protected override void OnInitialized()
+    {
+        Session.OnChanged += StateHasChanged;
+    }
+
+    public void Dispose()
+    {
+        Session.OnChanged -= StateHasChanged;
     }
 
     private void ToggleNavMenu()
