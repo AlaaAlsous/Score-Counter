@@ -29,6 +29,7 @@ builder.Services.AddScoped<PlayerLinks>();
 builder.Services.AddScoped<Registration>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddHostedService<AdminApi>();
+builder.Services.AddHostedService<MatchCleanup>();
 builder.Services.AddSignalR();
 
 builder.Services.AddMemoryCache();
