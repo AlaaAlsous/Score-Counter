@@ -71,7 +71,7 @@ public static class AccountEndpoints
 
         limited.MapPost("/login", async (LoginRequestDto request, UserManager<AppUser> users, SignInManager<AppUser> signIn) =>
         {
-            var user = await users.FindByEmailAsync(request.Email.Trim());
+            var user = await Find(users, request.Email);
             if (user is null || request.Password.Length > AccountLimits.PasswordMaxLength) return Results.BadRequest(WrongLogin);
 
             var result = await signIn.PasswordSignInAsync(user, request.Password, isPersistent: true, lockoutOnFailure: true);
@@ -90,7 +90,7 @@ public static class AccountEndpoints
             if (!mailer.IsAvailable)
                 return Results.Json("Password reset by email is not set up.", statusCode: StatusCodes.Status503ServiceUnavailable);
 
-            var user = await users.FindByEmailAsync(request.Email.Trim());
+            var user = await Find(users, request.Email);
             if (user is not null)
                 mailer.Send(user.Id, user.Email!, await users.GeneratePasswordResetTokenAsync(user));
             return Results.NoContent();
@@ -99,7 +99,7 @@ public static class AccountEndpoints
         limited.MapPost("/reset", async (ResetPasswordRequestDto request, UserManager<AppUser> users) =>
         {
             if (!IsPassword(request.NewPassword)) return Results.BadRequest(PasswordLength);
-            var user = await users.FindByEmailAsync(request.Email.Trim());
+            var user = await Find(users, request.Email);
             if (user is null) return Results.BadRequest(InvalidLink);
 
             var result = await users.ResetPasswordAsync(user, request.Token, request.NewPassword);
@@ -145,7 +145,12 @@ public static class AccountEndpoints
 
     private static AccountDto ToDto(AppUser user) => new() { Email = user.Email!, UserName = user.UserName! };
 
+    // PostgreSQL cannot search for the null character.
+    private static async Task<AppUser?> Find(UserManager<AppUser> users, string email) =>
+        IsEmail(email.Trim()) ? await users.FindByEmailAsync(email.Trim()) : null;
+
     private static bool IsEmail(string email) =>
+        !email.Any(char.IsControl) &&
         email.Length <= AccountLimits.EmailLength &&
         MailAddress.TryCreate(email, out var address) &&
         address.Address == email &&

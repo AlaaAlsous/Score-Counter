@@ -80,55 +80,27 @@ public class MatchStore
         return match != null;
     }
 
-    public bool UpdateMatch(string id, GameMatch updated)
-    {
-        if (string.IsNullOrWhiteSpace(id) || updated == null)
-            return false;
-
-        var existing = _db.Matches
-            .Include(m => m.Players)
-            .FirstOrDefault(m => m.Id == id);
-
-        if (existing == null)
-            return false;
-
-        existing.IsFinished = updated.IsFinished;
-        existing.PlayersLocked = updated.PlayersLocked;
-        existing.HighScoreWins = updated.HighScoreWins;
-
-        foreach (var updatedPlayer in updated.Players)
-        {
-            var existingPlayer = existing.Players.FirstOrDefault(p => p.Id == updatedPlayer.Id);
-            if (existingPlayer != null)
-                existingPlayer.Score = updatedPlayer.Score;
-        }
-
-        _db.SaveChanges();
-        return true;
-    }
-
     public bool AddPlayer(string matchId, string playerName, out GamePlayer? newPlayer)
     {
-        newPlayer = null;
-        var match = _db.Matches.Include(m => m.Players).FirstOrDefault(m => m.Id == matchId);
-        if (match == null) return false;
-        if (match.IsFinished || match.PlayersLocked) return false;
-        if (match.MaxPlayers > 0 && match.Players.Count >= match.MaxPlayers) return false;
-        if (match.Players.Any(p => p.Name.Equals(playerName, StringComparison.OrdinalIgnoreCase))) return false;
-
-        newPlayer = new GamePlayer
+        newPlayer = WithLockedMatch(matchId, match =>
         {
-            Id = Guid.CreateVersion7(),
-            Name = playerName.Trim(),
-            Score = match.StartScore,
-            GameMatchId = matchId,
-            Team = match.TwoTeamMode ? 1 : 1
-        };
-        _db.Players.Add(newPlayer);
-        _db.SaveChanges();
-        return true;
-    }
+            if (match is null || match.IsFinished || match.PlayersLocked) return null;
+            if (match.Players.Count >= MatchLimits.Players) return null;
+            if (match.MaxPlayers > 0 && match.Players.Count >= match.MaxPlayers) return null;
+            if (match.Players.Any(p => p.Name.Equals(playerName.Trim(), StringComparison.OrdinalIgnoreCase))) return null;
 
+            var player = new GamePlayer
+            {
+                Id = Guid.CreateVersion7(),
+                Name = playerName.Trim(),
+                Score = match.StartScore,
+                GameMatchId = matchId
+            };
+            _db.Players.Add(player);
+            return player;
+        });
+        return newPlayer != null;
+    }
 
     public bool RemovePlayer(string matchId, Guid playerId, out GamePlayer? removed, out string playerName)
     {
@@ -148,25 +120,19 @@ public class MatchStore
 
     public bool UpdatePlayerName(string matchId, Guid playerId, string newName, out GamePlayer? updated)
     {
-        updated = null;
-        var match = _db.Matches.Include(m => m.Players).FirstOrDefault(m => m.Id == matchId);
-        if (match == null) return false;
-        if (match.IsFinished) return false;
+        var name = newName.Trim();
+        updated = WithLockedMatch(matchId, match =>
+        {
+            var player = match?.Players.FirstOrDefault(p => p.Id == playerId);
+            if (player is null || match!.IsFinished) return null;
+            if (match.Players.Any(p => p.Id != playerId && p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))) return null;
 
-        updated = match.Players.FirstOrDefault(p => p.Id == playerId);
-        if (updated == null) return false;
-
-        if (match.Players.Any(p => p.Id != playerId && p.Name.Equals(newName, StringComparison.OrdinalIgnoreCase)))
-            return false;
-
-        updated.Name = newName.Trim();
-
-        var entries = _db.ScoreEntries.Where(e => e.GameMatchId == matchId && e.PlayerId == playerId);
-        foreach (var entry in entries)
-            entry.PlayerName = newName.Trim();
-
-        _db.SaveChanges();
-        return true;
+            player.Name = name;
+            foreach (var entry in _db.ScoreEntries.Where(e => e.GameMatchId == matchId && e.PlayerId == playerId))
+                entry.PlayerName = name;
+            return player;
+        });
+        return updated != null;
     }
 
     public bool FinishMatch(string matchId, out GameMatch? match)
@@ -245,18 +211,31 @@ public class MatchStore
         return updated != null;
     }
 
-    // Locks the row, so that simultaneous changes are added up instead of overwriting each other.
     private T WithLockedPlayer<T>(string matchId, Guid playerId, Func<GamePlayer?, T> change)
+    {
+        var players = _db.Players.Where(p => p.Id == playerId && p.GameMatchId == matchId);
+        return WithLock(
+            () => players.ExecuteUpdate(s => s.SetProperty(p => p.Score, p => p.Score)),
+            () => change(players.FirstOrDefault()));
+    }
+
+    private T WithLockedMatch<T>(string matchId, Func<GameMatch?, T> change)
+    {
+        var matches = _db.Matches.Where(m => m.Id == matchId);
+        return WithLock(
+            () => matches.ExecuteUpdate(s => s.SetProperty(m => m.IsFinished, m => m.IsFinished)),
+            () => change(matches.Include(m => m.Players).FirstOrDefault()));
+    }
+
+    // Locks the row, so that simultaneous changes wait for each other instead of overwriting each other.
+    private T WithLock<T>(Action lockRow, Func<T> change)
     {
         return _db.Database.CreateExecutionStrategy().Execute(() =>
         {
             _db.ChangeTracker.Clear();
             using var transaction = _db.Database.BeginTransaction();
-
-            var players = _db.Players.Where(p => p.Id == playerId && p.GameMatchId == matchId);
-            players.ExecuteUpdate(s => s.SetProperty(p => p.Score, p => p.Score));
-
-            var result = change(players.FirstOrDefault());
+            lockRow();
+            var result = change();
             _db.SaveChanges();
             transaction.Commit();
             return result;
@@ -270,11 +249,11 @@ public class MatchStore
         var scoreBefore = player.Score;
 
         if (newScore.HasValue)
-            player.Score = newScore.Value;
+            player.Score = Math.Clamp(newScore.Value, -MatchLimits.Score, MatchLimits.Score);
         else if (amount.HasValue && !string.IsNullOrWhiteSpace(operation))
         {
             var sum = operation == "decrease" ? (long)scoreBefore - amount.Value : (long)scoreBefore + amount.Value;
-            player.Score = (int)Math.Clamp(sum, int.MinValue, int.MaxValue);
+            player.Score = (int)Math.Clamp(sum, -MatchLimits.Score, MatchLimits.Score);
         }
 
         if (player.Score == scoreBefore) return (player, null);

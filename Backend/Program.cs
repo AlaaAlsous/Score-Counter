@@ -151,6 +151,14 @@ var staticFiles = new StaticFileOptions
     OnPrepareResponse = context => context.Context.Response.Headers.CacheControl = "no-cache"
 };
 
+app.Use((context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers.XContentTypeOptions = "nosniff";
+    headers.XFrameOptions = "DENY";
+    headers["Referrer-Policy"] = "same-origin";
+    return next(context);
+});
 app.UseBlazorFrameworkFiles();
 app.UseStaticFiles(staticFiles);
 app.UseCors();
@@ -161,6 +169,7 @@ app.MapMatchEndpoints();
 app.MapMatchLinkEndpoints();
 app.MapAccountEndpoints();
 app.MapHub<MatchEventHub>("/matchevents");
+app.MapFallback("/api/{**path}", () => Results.NotFound("Not found."));
 app.MapFallbackToFile("index.html", staticFiles);
 
 app.Run();

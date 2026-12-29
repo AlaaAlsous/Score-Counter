@@ -24,6 +24,11 @@ public static class MatchResults
         return teams.Where(t => t.Score == best).ToList();
     }
 
+    public static List<GamePlayer> Ranking(GameMatch match) =>
+        match.HighScoreWins && !IsLeekha(match)
+            ? match.Players.OrderByDescending(p => p.Score).ToList()
+            : match.Players.OrderBy(p => p.Score).ToList();
+
     public static LeekhaResult LeekhaTeams(GameMatch match)
     {
         var teams = match.Players.Select(TeamNumber).Distinct().Order().ToList();
@@ -62,8 +67,7 @@ public static class MatchResults
 
     public static MatchOutcome Outcome(GameMatch match)
     {
-        var isLeekha = match.MaxScore == LeekhaLimit;
-        if (isLeekha && !match.TwoTeamMode)
+        if (IsLeekha(match) && !match.TwoTeamMode)
         {
             var losers = match.Players.Where(p => p.Score >= LeekhaLimit).ToList();
             if (losers.Count == 0) return NoWinner;
@@ -72,7 +76,7 @@ public static class MatchResults
             return new MatchOutcome($"Lost: {string.Join(" & ", losers.Select(p => p.Name))}", others);
         }
 
-        if (isLeekha)
+        if (IsLeekha(match))
             return TeamOutcome(match, LeekhaTeams(match).WinnerTeams);
 
         if (match.TwoTeamMode && match.MaxScore != 41 && match.Players.Select(TeamNumber).Distinct().Count() > 1)
@@ -85,6 +89,8 @@ public static class MatchResults
     }
 
     private const int LeekhaLimit = 101;
+
+    private static bool IsLeekha(GameMatch match) => match.MaxScore == LeekhaLimit;
 
     private static readonly MatchOutcome NoWinner = new("No winner", [], IsDecided: false);
 

@@ -8,12 +8,16 @@ public static class MatchEndpoints
 {
     private static readonly string PlayerNameTooLong = $"Player names can have at most {MatchLimits.PlayerNameLength} characters.";
 
+    private const string InvalidCharacters = "Names cannot have control characters.";
+
     private static string? ValidateMatch(MatchRequestDto request)
     {
         if (request.GameName.Length > MatchLimits.GameNameLength)
             return $"GameName can have at most {MatchLimits.GameNameLength} characters.";
         if (request.MaxPlayers < 0 || request.MaxPlayers > MatchLimits.Players)
             return $"MaxPlayers must be between 0 and {MatchLimits.Players}.";
+        if (request.StartScore < -MatchLimits.Score || request.StartScore > MatchLimits.Score)
+            return $"StartScore must be between {-MatchLimits.Score} and {MatchLimits.Score}.";
 
         var names = (request.PlayerNames ?? []).Where(n => !string.IsNullOrWhiteSpace(n)).Select(n => n.Trim()).ToList();
         if (names.Count > (request.MaxPlayers > 0 ? request.MaxPlayers : MatchLimits.Players))
@@ -22,6 +26,10 @@ public static class MatchEndpoints
             return PlayerNameTooLong;
         if (names.Distinct(StringComparer.OrdinalIgnoreCase).Count() != names.Count)
             return "Player names must be unique.";
+        if (names.Append(request.GameName).Any(n => n.Any(char.IsControl)))
+            return InvalidCharacters;
+        if (request.MaxScore is 41 or 101 && names.Count != 4)
+            return $"A match to {request.MaxScore} needs exactly 4 players.";
         return null;
     }
 
@@ -115,6 +123,7 @@ public static class MatchEndpoints
             if (string.IsNullOrWhiteSpace(playerName)) return Results.BadRequest("Player name is required.");
             playerName = playerName.Trim();
             if (playerName.Length > MatchLimits.PlayerNameLength) return Results.BadRequest(PlayerNameTooLong);
+            if (playerName.Any(char.IsControl)) return Results.BadRequest(InvalidCharacters);
             if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");
             if (match!.IsFinished) return Results.BadRequest("Match is finished and cannot be modified.");
             if (match.PlayersLocked) return Results.BadRequest("Players are locked for this match.");
@@ -123,7 +132,8 @@ public static class MatchEndpoints
             if (match.Players.Any(p => p.Name.Equals(playerName, StringComparison.OrdinalIgnoreCase)))
                 return Results.BadRequest("Player name already exists in this match.");
 
-            store.AddPlayer(id, playerName, out var newPlayer);
+            if (!store.AddPlayer(id, playerName, out var newPlayer))
+                return Results.Conflict("Could not add the player. Someone else changed the match at the same time.");
             await hub.Clients.Group(id).SendAsync("PlayerAdded", newPlayer);
             return Results.Ok(newPlayer);
         });
@@ -133,8 +143,8 @@ public static class MatchEndpoints
             if (string.IsNullOrWhiteSpace(id)) return Results.BadRequest("Match ID is required.");
             if (string.IsNullOrWhiteSpace(playerId)) return Results.BadRequest("Player ID is required.");
             if (!Guid.TryParse(playerId, out var playerGuid)) return Results.BadRequest("Invalid player ID.");
-            if (!newScore.HasValue && (!amount.HasValue || string.IsNullOrWhiteSpace(operation)))
-                return Results.BadRequest("Either newScore or amount+operation is required.");
+            if (!newScore.HasValue && (amount is not > 0 || operation is not ("increase" or "decrease")))
+                return Results.BadRequest("Either newScore or a positive amount with the operation increase or decrease is required.");
             if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");
             if (match!.IsFinished) return Results.BadRequest("Match is finished and cannot be modified.");
 
@@ -152,6 +162,7 @@ public static class MatchEndpoints
             if (string.IsNullOrWhiteSpace(playerId)) return Results.BadRequest("Player ID is required.");
             if (string.IsNullOrWhiteSpace(newName)) return Results.BadRequest("New name is required.");
             if (newName.Trim().Length > MatchLimits.PlayerNameLength) return Results.BadRequest(PlayerNameTooLong);
+            if (newName.Trim().Any(char.IsControl)) return Results.BadRequest(InvalidCharacters);
             if (!store.CheckNameForUniqueness(id, newName, playerId)) return Results.BadRequest("Name is already taken.");
             if (!Guid.TryParse(playerId, out var playerGuid)) return Results.BadRequest("Invalid player ID.");
             if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");
@@ -172,6 +183,8 @@ public static class MatchEndpoints
             if (!Guid.TryParse(playerId, out var playerGuid)) return Results.BadRequest("Invalid player ID.");
             if (!store.TryGetMatch(id, out var match)) return Results.NotFound("Match not found.");
             if (match!.IsFinished) return Results.BadRequest("Match is finished and cannot be modified.");
+
+            if (match.PlayersLocked) return Results.BadRequest("Players are locked for this match.");
 
             if (!store.RemovePlayer(id, playerGuid, out var removed, out var playerName))
                 return Results.NotFound("Player not found in match.");
