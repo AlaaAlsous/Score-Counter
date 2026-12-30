@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using Shared;
 
@@ -36,6 +37,7 @@ public class Session
     public async Task<string?> Delete(string password)
     {
         var response = await _http.PostAsJsonAsync("api/account/delete", new DeleteAccountRequestDto { Password = password });
+        if (response.StatusCode == HttpStatusCode.Unauthorized) Expired();
         if (!response.IsSuccessStatusCode) return await response.ReadError();
         Set(null);
         return null;
