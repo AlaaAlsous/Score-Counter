@@ -128,6 +128,13 @@
         }
 
         var response = await Http.GetAsync("api/account/storage");
+        if (response.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            Session.Expired();
+            GoToLogin();
+            return;
+        }
+
         if (response.IsSuccessStatusCode) _storage = await response.Content.ReadFromJsonAsync<StorageDto>();
     }
 
@@ -177,6 +184,9 @@
         _isBusy = true;
         _deleteError = await Session.Delete(_deletePassword);
         _isBusy = false;
-        if (_deleteError is null) Nav.NavigateTo("/");
+        if (_deleteError is null)
+            Nav.NavigateTo("/");
+        else if (!Session.IsLoggedIn)
+            GoToLogin();
     }
 }
