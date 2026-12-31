@@ -241,6 +241,8 @@ Projektet är uppdelat i tre huvuddelar:
 - `POST /api/account/password` → Byt lösenord
 - `POST /api/account/delete` → Radera kontot
 - `GET /api/account/matches` → Mina matcher
+- `DELETE /api/account/matches/{id}` → Ta bort en match ur Mina matcher
+- `GET /api/account/storage` → Hur mycket plats matcherna tar
 - `GET /api/match/{id}/links` → Vilken spelare som är jag
 - `POST /api/match/{id}/join` → Gå med i matchen
 - `POST /api/match/{id}/player/{playerId}/claim` → Koppla en spelare till mitt konto
@@ -248,9 +250,62 @@ Projektet är uppdelat i tre huvuddelar:
 
 ---
 
+#### App Admin
+
+Finns bara när `ADMIN_API_KEY` är satt, och bara på port `8090`. Varje anrop måste ha headern `Authorization: Bearer <ADMIN_API_KEY>`.
+
+- `GET /admin/v1/status` → Hämta inställningar och användning
+- `PATCH /admin/v1/settings` → Ändra inställningar
+- `GET /admin/v1/invites` → Hämta inbjudningskoder
+- `POST /admin/v1/invites` → Skapa inbjudningskod
+- `DELETE /admin/v1/invites/{id}` → Ta bort inbjudningskod
+- `GET /admin/v1/accounts` → Hämta konton
+- `DELETE /admin/v1/accounts/{id}` → Ta bort konto
+
+---
+
 ### SignalR Hub
 
 Endpoint: /matchevents
+
+---
+
+## Projektstruktur
+
+```text
+Score-Counter/
+├─ Dockerfile
+├─ deploy.ps1              bygger och deployar till Azure
+├─ .dockerignore
+├─ .gitignore
+├─ LICENSE
+├─ README.md
+├─ Backend/
+│  ├─ Backend.csproj
+│  ├─ Program.cs
+│  ├─ appsettings.json
+│  ├─ appsettings.Development.json
+│  ├─ Admin/                admin-delen för App Admin
+│  ├─ Database/             databaskontext, tabeller och start av databasen
+│  ├─ Hubs/                 SignalR
+│  ├─ Properties/
+│  ├─ Routes/               API:ts adresser
+│  └─ Services/             matcher, konton, lagring och mejl
+├─ Frontend/
+│  ├─ Frontend.csproj
+│  ├─ Program.cs
+│  ├─ App.razor
+│  ├─ _Imports.razor
+│  ├─ Components/           delar som sidorna använder
+│  ├─ Layout/               sidans ram och meny
+│  ├─ Pages/                sidorna
+│  ├─ Properties/
+│  ├─ Services/
+│  └─ wwwroot/              startfil, CSS, ikoner och kortbilder
+├─ Shared/                  modeller, DTO:er och regler för båda delarna
+├─ Tests/                   tester
+└─ Images/                  skärmbilder
+```
 
 ---
 
@@ -363,6 +418,16 @@ Skriptet bygger både Frontend och Backend, publicerar och deployar via ZIP.
 - Docker
 - Azure
 - QRCoder
+
+---
+
+## English Summary
+
+ScoreCounter is a real-time app for keeping score in games. You create a match, add players and change their scores, and every connected device sees the changes at once through SignalR. A match can be shared with a link or a QR code. The user interface is in English.
+
+The app supports ordinary games where the highest or lowest score wins, team play, and the card games 41 and Leekha with their own rules. Guests can play without an account. With an account you can see all your matches on every device and create protected matches that only you can change.
+
+The backend is built with ASP.NET Core Minimal APIs, SignalR and Entity Framework Core, and the frontend with Blazor WebAssembly. Data is stored in SQLite during development and in PostgreSQL or Azure SQL in production. The app can run with Docker or on Azure App Service.
 
 ---
 
